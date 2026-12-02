@@ -1,0 +1,479 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Violet Glass Login</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-bleed violet rain canvas behind one centered frosted-glass sign-in card; pause control tucked top-right.
+   Color: --ink #07030f, --glow #8a4dff, --glow-2 #b88cff, --spark #f1e8ff, --muted rgba(241,232,255,.62), --danger #ff8f8f
+   Type: Sora for headings and button labels, Manrope for fields and body. */
+:root {
+  --ink: #07030f;
+  --glow: #8a4dff;
+  --glow-2: #b88cff;
+  --spark: #f1e8ff;
+  --muted: rgba(241, 232, 255, .62);
+  --line: rgba(241, 232, 255, .18);
+  --glass: rgba(255, 255, 255, .07);
+  --glass-hi: rgba(255, 255, 255, .13);
+  --danger: #ff8f8f;
+  --ok: #9dffcf;
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--spark);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-x: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px;
+}
+#haze {
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(120% 70% at 62% 0%, rgba(98, 40, 190, .55) 0%, rgba(40, 14, 92, .35) 38%, transparent 70%),
+    linear-gradient(180deg, #2a0f5c 0%, #1a0a3d 30%, #0f0526 65%, #07030f 100%);
+}
+#stage { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; opacity: 0; }
+
+.wrap {
+  position: relative; z-index: 2;
+  min-height: 100%;
+  display: grid; place-items: center;
+}
+.card {
+  width: 100%; max-width: 400px;
+  padding: 34px 30px 28px;
+  border-radius: 26px;
+  background: linear-gradient(155deg, var(--glass-hi), var(--glass) 55%);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 30px 80px -20px rgba(8, 2, 28, .75),
+    0 0 60px -10px rgba(138, 77, 255, .35);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+.mark {
+  width: 42px; height: 42px; border-radius: 13px;
+  display: grid; place-items: center;
+  background: linear-gradient(140deg, var(--glow), #4b1fb8);
+  box-shadow: 0 8px 24px -6px rgba(138, 77, 255, .8), inset 0 1px 0 rgba(255,255,255,.35);
+  margin-bottom: 20px;
+}
+h1 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-weight: 600; font-size: 25px; letter-spacing: -.01em;
+  text-wrap: balance;
+}
+.sub { margin: 0 0 24px; color: var(--muted); }
+
+form { display: grid; gap: 14px; }
+.field { position: relative; }
+.field input {
+  width: 100%;
+  height: 52px;
+  padding: 20px 46px 6px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(10, 4, 28, .38);
+  color: var(--spark);
+  font: inherit;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.field label {
+  position: absolute; left: 16px; top: 15px;
+  color: var(--muted); pointer-events: none;
+  transition: transform .18s ease, color .18s ease;
+  transform-origin: left top;
+}
+.field input:focus + label,
+.field input:not(:placeholder-shown) + label { transform: translateY(-9px) scale(.78); color: var(--glow-2); }
+.field input:focus { border-color: var(--glow-2); box-shadow: 0 0 0 3px rgba(138, 77, 255, .28); background: rgba(10, 4, 28, .5); }
+.field[data-invalid="true"] input { border-color: var(--danger); }
+.field-error { display: none; margin: 6px 4px 0; font-size: 12.5px; color: var(--danger); }
+.field[data-invalid="true"] + .field-error { display: block; }
+
+.eye {
+  position: absolute; right: 8px; top: 8px;
+  width: 36px; height: 36px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--muted); cursor: pointer;
+  display: grid; place-items: center;
+}
+.eye:hover { color: var(--spark); background: rgba(255,255,255,.08); }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; font-size: 13.5px; }
+.check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
+.check input { accent-color: var(--glow); width: 16px; height: 16px; margin: 0; }
+a { color: var(--glow-2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.primary {
+  height: 52px; border: 0; border-radius: 14px; cursor: pointer;
+  font-family: var(--font-display); font-weight: 600; font-size: 15px; color: #fff;
+  background: linear-gradient(135deg, #9b63ff, #6a2fe0);
+  box-shadow: 0 12px 30px -10px rgba(138, 77, 255, .9), inset 0 1px 0 rgba(255,255,255,.35);
+  transition: transform .15s ease, filter .2s;
+}
+.primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.primary:active { transform: translateY(0); }
+
+.divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 16px; color: var(--muted); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+.divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+
+.social { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.social button {
+  height: 50px; border-radius: 14px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--glass); color: var(--spark);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font: 500 13px var(--font-body);
+  transition: background .2s, border-color .2s, transform .15s;
+}
+.social button:hover { background: var(--glass-hi); border-color: rgba(241,232,255,.4); transform: translateY(-1px); }
+.social .glyph {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  font: 600 12px var(--font-display);
+  background: rgba(241,232,255,.16);
+}
+.social .name { display: none; }
+@media (min-width: 420px) { .social .name { display: inline; } }
+
+.status { min-height: 20px; margin: 14px 2px 0; font-size: 13px; text-align: center; color: var(--muted); }
+.status[data-tone="ok"] { color: var(--ok); }
+.foot { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+
+#toggle {
+  position: fixed; z-index: 3;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+  padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(20, 8, 48, .45); color: var(--spark);
+  font: 500 11px var(--font-body); letter-spacing: .14em; text-transform: uppercase;
+  cursor: pointer; opacity: .5; transition: opacity .2s;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+#toggle:hover, #toggle:focus-visible { opacity: 1; }
+
+button:focus-visible, a:focus-visible, .check input:focus-visible { outline: 2px solid var(--glow-2); outline-offset: 3px; }
+@media (max-width: 420px) { .card { padding: 28px 20px 22px; border-radius: 22px; } }
+@media (prefers-reduced-transparency: reduce) { .card { background: #1b0d3f; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+</style>
+
+<div id="haze"></div>
+<canvas id="stage" aria-hidden="true"></canvas>
+<button id="toggle" type="button" aria-pressed="false">Pause rain</button>
+
+<main class="wrap">
+  <section class="card" aria-labelledby="title">
+    <div class="mark" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v7M7 6v9M17 6v12M12 14v7"/></svg>
+    </div>
+    <h1 id="title">Welcome back</h1>
+    <p class="sub">Sign in to continue to your workspace.</p>
+
+    <form id="login" novalidate>
+      <div>
+        <div class="field">
+          <input id="email" name="email" type="email" placeholder=" " autocomplete="email" required>
+          <label for="email">Email address</label>
+        </div>
+        <p class="field-error" id="email-err">Enter a valid email, like name@example.com.</p>
+      </div>
+      <div>
+        <div class="field">
+          <input id="password" name="password" type="password" placeholder=" " autocomplete="current-password" required>
+          <label for="password">Password</label>
+          <button class="eye" id="eye" type="button" aria-label="Show password" aria-pressed="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <p class="field-error" id="password-err">Enter your password.</p>
+      </div>
+      <div class="row">
+        <label class="check"><input id="remember" type="checkbox"> Keep me signed in</label>
+        <a href="#forgot" id="forgot">Forgot password?</a>
+      </div>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+
+    <div class="divider">or continue with</div>
+
+    <div class="social" role="group" aria-label="Sign in with a social account">
+      <button type="button" data-provider="Google" aria-label="Continue with Google"><span class="glyph" aria-hidden="true">G</span><span class="name">Google</span></button>
+      <button type="button" data-provider="GitHub" aria-label="Continue with GitHub"><span class="glyph" aria-hidden="true">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg>
+      </span><span class="name">GitHub</span></button>
+      <button type="button" data-provider="Apple" aria-label="Continue with Apple"><span class="glyph" aria-hidden="true">A</span><span class="name">Apple</span></button>
+    </div>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <p class="foot">New here? <a href="#signup" id="signup">Create an account</a></p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+(function () {
+  var canvas = document.getElementById('stage');
+  var toggle = document.getElementById('toggle');
+  var gsapOk = !!window.gsap;
+  var threeOk = !!window.THREE;
+
+  /* ---------- Login form behaviour ---------- */
+  var form = document.getElementById('login');
+  var email = document.getElementById('email');
+  var password = document.getElementById('password');
+  var status = document.getElementById('status');
+  var eye = document.getElementById('eye');
+
+  function setStatus(msg, tone) { status.textContent = msg; status.dataset.tone = tone || ''; }
+  function setInvalid(input, bad) { input.parentElement.dataset.invalid = bad ? 'true' : 'false'; input.setAttribute('aria-invalid', bad ? 'true' : 'false'); }
+
+  eye.addEventListener('click', function () {
+    var show = password.type === 'password';
+    password.type = show ? 'text' : 'password';
+    eye.setAttribute('aria-pressed', String(show));
+    eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+  email.addEventListener('input', function () { setInvalid(email, false); });
+  password.addEventListener('input', function () { setInvalid(password, false); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim());
+    var okPass = password.value.length > 0;
+    setInvalid(email, !okEmail);
+    setInvalid(password, !okPass);
+    if (!okEmail) { email.focus(); setStatus('', ''); return; }
+    if (!okPass) { password.focus(); setStatus('', ''); return; }
+    setStatus('Signed in as ' + email.value.trim() + ' (demo, nothing was sent).', 'ok');
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.social button'), function (b) {
+    b.addEventListener('click', function () {
+      setStatus(b.dataset.provider + ' sign-in is a demo button here. Connect it to your auth provider.', '');
+    });
+  });
+  document.getElementById('forgot').addEventListener('click', function (e) { e.preventDefault(); setStatus('Password reset is not connected in this demo.', ''); });
+  document.getElementById('signup').addEventListener('click', function (e) { e.preventDefault(); setStatus('Sign-up is not connected in this demo.', ''); });
+
+  /* ---------- Card entrance ---------- */
+  if (gsapOk) {
+    var card = document.querySelector('.card');
+    gsap.from(card, { y: 28, opacity: 0, duration: 1.1, ease: 'power3.out', delay: 0.2 });
+    gsap.from(card.querySelectorAll('.mark, h1, .sub, .field, .row, .primary, .divider, .social, .foot'), {
+      y: 14, opacity: 0, duration: 0.7, ease: 'power2.out', stagger: 0.06, delay: 0.45
+    });
+  }
+
+  if (!threeOk || !gsapOk) { toggle.hidden = true; canvas.style.display = 'none'; return; }
+
+  /* ---------- Violet rain background ---------- */
+  var renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true }); }
+  catch (err) { toggle.hidden = true; canvas.style.display = 'none'; return; }
+  renderer.setClearColor(0x000000, 0);
+
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var state = { speed: reduceMotion ? 0.25 : 1, paused: false };
+  var W = 0, H = 0;
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
+  var far = new THREE.Group();
+  var near = new THREE.Group();
+  scene.add(far, near);
+
+  var tweens = [];
+  var dots = null;
+  var disposables = [];
+
+  var vert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  var tailFrag = [
+    'uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;',
+    'void main(){',
+    '  float edge = 1.0 - smoothstep(0.15, 0.5, abs(vUv.x - 0.5));',
+    '  float f = pow(1.0 - vUv.y, 1.8);',
+    '  gl_FragColor = vec4(uColor, uAlpha * f * edge);',
+    '}'
+  ].join('\n');
+  var glowFrag = [
+    'uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;',
+    'void main(){',
+    '  float d = length(vUv - 0.5) * 2.0;',
+    '  float halo = pow(max(1.0 - d, 0.0), 2.6);',
+    '  float core = smoothstep(0.2, 0.0, d);',
+    '  vec3 c = mix(uColor, vec3(1.0), core * 0.85);',
+    '  gl_FragColor = vec4(c, halo * uAlpha + core);',
+    '}'
+  ].join('\n');
+
+  function mat(frag, color, alpha) {
+    var m = new THREE.ShaderMaterial({
+      vertexShader: vert, fragmentShader: frag,
+      uniforms: { uColor: { value: new THREE.Color(color) }, uAlpha: { value: alpha } },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    disposables.push(m);
+    return m;
+  }
+
+  var PURPLES = [0x8a4dff, 0xa370ff, 0x7a3cf0, 0xb88cff];
+  var rand = function (a, b) { return a + Math.random() * (b - a); };
+  var pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
+
+  function clearScene() {
+    tweens.forEach(function (t) { t.kill(); });
+    tweens = [];
+    [far, near].forEach(function (g) {
+      while (g.children.length) {
+        var c = g.children.pop();
+        if (c.geometry) c.geometry.dispose();
+      }
+    });
+    disposables.forEach(function (m) { m.dispose(); });
+    disposables = [];
+    dots = null;
+  }
+
+  function addStreak(kind) {
+    var L, w, color, alpha, headSize, speed, layer;
+    if (kind === 'drop') {
+      L = rand(140, 460); w = rand(1.4, 2.4); color = pick(PURPLES); alpha = rand(0.35, 0.6);
+      headSize = rand(34, 70); speed = rand(120, 300); layer = near;
+    } else if (kind === 'ember') {
+      L = rand(80, 360); w = rand(1, 1.6); color = 0xff5a3c; alpha = rand(0.35, 0.7);
+      headSize = rand(7, 14); speed = rand(90, 220); layer = Math.random() < 0.5 ? far : near;
+    } else {
+      L = rand(300, H * 0.9); w = rand(0.8, 1.3); color = pick(PURPLES); alpha = rand(0.12, 0.28);
+      headSize = rand(5, 10); speed = rand(60, 170); layer = far;
+    }
+    var group = new THREE.Group();
+    var tailGeo = new THREE.PlaneGeometry(w, L);
+    tailGeo.translate(0, L / 2, 0);
+    group.add(new THREE.Mesh(tailGeo, mat(tailFrag, color, alpha)));
+    var glowGeo = new THREE.PlaneGeometry(headSize, headSize * 1.7);
+    group.add(new THREE.Mesh(glowGeo, mat(glowFrag, kind === 'ember' ? 0xff7a50 : color, kind === 'drop' ? 0.9 : 0.75)));
+
+    var topY = H / 2 + L + headSize;
+    var botY = -H / 2 - headSize;
+    group.position.set(rand(-W / 2, W / 2), topY, 0);
+    layer.add(group);
+
+    var t = gsap.to(group.position, {
+      y: botY, duration: (topY - botY) / speed, ease: 'none', repeat: -1,
+      onRepeat: function () { group.position.x = rand(-W / 2, W / 2); }
+    });
+    t.progress(Math.random());
+    t.timeScale(state.speed);
+    tweens.push(t);
+  }
+
+  function addDots(count) {
+    var pos = new Float32Array(count * 3), size = new Float32Array(count), col = new Float32Array(count * 3), vel = new Float32Array(count);
+    var c = new THREE.Color();
+    for (var i = 0; i < count; i++) {
+      pos[i * 3] = rand(-W / 2, W / 2);
+      pos[i * 3 + 1] = rand(-H / 2, H / 2);
+      size[i] = rand(1.5, 4);
+      vel[i] = rand(25, 130);
+      var r = Math.random();
+      c.set(r < 0.2 ? 0xff8a5a : r < 0.5 ? 0xffe6ff : 0xc9a4ff);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    var m = new THREE.ShaderMaterial({
+      uniforms: { uPR: { value: renderer.getPixelRatio() } },
+      vertexShader: 'attribute float aSize; attribute vec3 aColor; uniform float uPR; varying vec3 vC; void main(){ vC = aColor; gl_PointSize = aSize * uPR; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(1.0 - d, 0.0), 1.6); gl_FragColor = vec4(vC, a * 0.9); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    disposables.push(m);
+    var pts = new THREE.Points(geo, m);
+    pts.frustumCulled = false;
+    far.add(pts);
+    dots = { pos: pos, vel: vel, count: count, geo: geo };
+  }
+
+  function build() {
+    clearScene();
+    var n = Math.max(30, Math.min(120, Math.round(W / 8)));
+    for (var i = 0; i < n; i++) {
+      var r = Math.random();
+      addStreak(r < 0.14 ? 'drop' : r < 0.34 ? 'ember' : 'line');
+    }
+    addDots(Math.round(Math.max(60, Math.min(200, W / 4))));
+  }
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(W, H, false);
+    camera.left = -W / 2; camera.right = W / 2; camera.top = H / 2; camera.bottom = -H / 2;
+    camera.updateProjectionMatrix();
+    build();
+  }
+  var resizeTimer;
+  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 150); });
+
+  var farX = gsap.quickTo(far.position, 'x', { duration: 1.2, ease: 'power3.out' });
+  var farY = gsap.quickTo(far.position, 'y', { duration: 1.2, ease: 'power3.out' });
+  var nearX = gsap.quickTo(near.position, 'x', { duration: 1.0, ease: 'power3.out' });
+  var nearY = gsap.quickTo(near.position, 'y', { duration: 1.0, ease: 'power3.out' });
+  window.addEventListener('pointermove', function (e) {
+    if (reduceMotion) return;
+    var nx = e.clientX / W - 0.5, ny = e.clientY / H - 0.5;
+    farX(-nx * 18); farY(ny * 10);
+    nearX(-nx * 48); nearY(ny * 26);
+  });
+
+  gsap.ticker.add(function (time, deltaTime) {
+    var dt = (deltaTime / 1000) * state.speed;
+    if (dots && dt > 0) {
+      var p = dots.pos, v = dots.vel, bottom = -H / 2 - 10;
+      for (var i = 0; i < dots.count; i++) {
+        p[i * 3 + 1] -= v[i] * dt;
+        if (p[i * 3 + 1] < bottom) { p[i * 3 + 1] = H / 2 + 10; p[i * 3] = rand(-W / 2, W / 2); }
+      }
+      dots.geo.attributes.position.needsUpdate = true;
+    }
+    renderer.render(scene, camera);
+  });
+
+  function setSpeed(target, dur) {
+    gsap.to(state, {
+      speed: target, duration: dur, ease: 'power2.inOut', overwrite: true,
+      onUpdate: function () { tweens.forEach(function (t) { t.timeScale(state.speed); }); }
+    });
+  }
+
+  toggle.addEventListener('click', function () {
+    state.paused = !state.paused;
+    toggle.textContent = state.paused ? 'Play rain' : 'Pause rain';
+    toggle.setAttribute('aria-pressed', String(state.paused));
+    setSpeed(state.paused ? 0 : (reduceMotion ? 0.25 : 1), 0.8);
+  });
+
+  resize();
+  state.speed = 0.15;
+  tweens.forEach(function (t) { t.timeScale(state.speed); });
+  gsap.to(canvas, { opacity: 1, duration: 2.2, ease: 'power2.out' });
+  setSpeed(reduceMotion ? 0.25 : 1, 3);
+})();
+</script>
+
+</body></html>
