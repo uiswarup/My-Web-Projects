@@ -1,0 +1,691 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Saturn Rings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500&display=swap">
+<style>
+  /* Layout: full-bleed WebGL scene. Color swatches top-right, caption and controls along the bottom. */
+  :root {
+    --space: #04060a;
+    --ink: #efe6d6;
+    --ink-dim: #a39a88;
+    --ember: #e9983f;
+    --line: rgba(239, 230, 214, 0.22);
+    --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--space);
+    color: var(--ink);
+    font-family: var(--font-display);
+    overflow: hidden;
+    overscroll-behavior: none;
+    padding-block: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  #scene {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #scene.grabbing { cursor: grabbing; }
+  #scene:focus-visible { box-shadow: inset 0 0 0 2px var(--ember); }
+
+  .palette {
+    position: fixed;
+    z-index: 2;
+    top: calc(env(safe-area-inset-top, 0px) + 14px);
+    right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    gap: 8px;
+    padding: 7px;
+    background: rgba(4, 6, 10, 0.55);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .swatch {
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    letter-spacing: 0;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .swatch:hover { transform: scale(1.12); border-color: transparent; }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--space), 0 0 0 4px var(--ink); }
+
+  .hud {
+    position: fixed;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 64px;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(4, 6, 10, 0.78), rgba(4, 6, 10, 0));
+  }
+  .caption { min-width: 0; }
+  .caption h1 {
+    margin: 0;
+    font-weight: 300;
+    font-size: clamp(1.5rem, 5vw, 2.6rem);
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .caption p {
+    margin: 6px 0 0;
+    font-size: 0.76rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    text-wrap: balance;
+  }
+  .caption h1, .caption p { opacity: 0; transform: translateY(10px); }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  button {
+    font: 500 0.75rem/1.1 var(--font-display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background: rgba(4, 6, 10, 0.5);
+    border: 1px solid var(--line);
+    padding: 12px 14px;
+    min-height: 40px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, transform 0.2s;
+  }
+  button:hover { border-color: var(--ember); color: var(--ember); }
+  button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+
+  #fallback {
+    position: fixed; inset: 0; display: none; place-items: center; text-align: center;
+    padding: 24px; color: var(--ink-dim);
+  }
+
+  @media (max-width: 640px) {
+    .hud { flex-direction: column; align-items: stretch; gap: 14px; }
+    .controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    button { padding: 12px 6px; letter-spacing: 0.08em; font-size: 0.7rem; }
+    .caption h1 { letter-spacing: 0.34em; }
+  }
+  @media (max-height: 480px) {
+    .caption p { display: none; }
+    .caption h1 { font-size: 1.25rem; }
+    .hud { padding-top: 36px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  }
+  @media (pointer: coarse) {
+    button { min-height: 44px; }
+    .swatch { width: 34px; height: 34px; min-height: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .caption h1, .caption p { opacity: 1; transform: none; }
+  }
+</style>
+
+<canvas id="scene" tabindex="0" aria-label="Animated Saturn. Drag to rotate, scroll or pinch to zoom, arrow keys also rotate."></canvas>
+<div id="fallback"><p>This scene needs WebGL, which this browser has turned off.</p></div>
+<div class="palette" id="palette" role="group" aria-label="Color theme"></div>
+<div class="hud">
+  <div class="caption">
+    <h1>Saturn</h1>
+    <p>Drag to orbit. Pinch or scroll to zoom.</p>
+  </div>
+  <div class="controls">
+    <button id="spin" type="button" aria-pressed="false">Pause</button>
+    <button id="reset" type="button">Reset view</button>
+    <button id="replay" type="button">Replay</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+(function () {
+  var canvas = document.getElementById('scene');
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  } catch (e) {
+    document.getElementById('fallback').style.display = 'grid';
+    return;
+  }
+  renderer.setClearColor(0x04060a, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  var scene = new THREE.Scene();
+  var FOV = 40;
+  var camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
+
+  /* Rig: pivot (drag orbit + drift) > tilt (ring plane orientation, hover parallax) > planet, rings */
+  var pivot = new THREE.Group();
+  var tilt = new THREE.Group();
+  tilt.rotation.set(1.05, 0, -0.5);
+  pivot.add(tilt);
+  scene.add(pivot);
+
+  /* ---------- helpers ---------- */
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smooth(t) { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+  var R_IN = 1.32, R_OUT = 3.45;
+
+  /* ring density: banded, with gaps like the Cassini Division */
+  function density(r) {
+    var d = 0.55 + 0.35 * Math.sin(r * 17.0) * Math.sin(r * 5.3 + 1.0) + 0.2 * Math.sin(r * 41.0);
+    d *= smooth((r - R_IN) / 0.12) * smooth((R_OUT - r) / 0.35);
+    if (r > 2.06 && r < 2.17) d *= 0.04;
+    if (r > 1.62 && r < 1.67) d *= 0.35;
+    if (r > 2.92 && r < 2.95) d *= 0.2;
+    return Math.max(0, Math.min(1, d));
+  }
+  function accentFlag(r) {
+    var t = (r - R_IN) / (R_OUT - R_IN);
+    return (t > 0.18 && t < 0.34 && rnd() < 0.22) ? 1 : 0;
+  }
+
+  /* ---------- color themes ---------- */
+  /* ring: inner, mid, outer, accent (0-1). planet: 7 latitude stops (0-255). */
+  var PALETTES = {
+    ember: {
+      name: 'Ember',
+      ring: [[0.95, 0.38, 0.09], [1.0, 0.74, 0.38], [0.82, 0.72, 0.58], [0.35, 0.68, 0.72]],
+      planet: [[20, 34, 44], [38, 58, 70], [96, 92, 80], [178, 124, 62], [222, 140, 52], [138, 74, 30], [40, 24, 14]],
+      atmo: [1.0, 0.55, 0.2], light: [1.0, 0.85, 0.66], glow: [1.0, 0.62, 0.25]
+    },
+    aurora: {
+      name: 'Aurora',
+      ring: [[0.05, 0.62, 0.45], [0.45, 1.0, 0.75], [0.72, 0.92, 0.86], [0.85, 0.45, 0.9]],
+      planet: [[8, 30, 34], [14, 64, 62], [60, 110, 92], [110, 170, 120], [150, 215, 160], [40, 110, 80], [10, 30, 24]],
+      atmo: [0.25, 0.9, 0.65], light: [0.8, 1.0, 0.9], glow: [0.3, 0.95, 0.7]
+    },
+    amethyst: {
+      name: 'Amethyst',
+      ring: [[0.55, 0.2, 0.95], [0.95, 0.55, 1.0], [0.82, 0.72, 0.95], [0.3, 0.82, 0.92]],
+      planet: [[24, 16, 44], [50, 34, 86], [96, 78, 130], [170, 110, 170], [225, 140, 200], [120, 60, 120], [30, 16, 36]],
+      atmo: [0.72, 0.4, 1.0], light: [1.0, 0.82, 1.0], glow: [0.8, 0.45, 1.0]
+    },
+    glacier: {
+      name: 'Glacier',
+      ring: [[0.15, 0.45, 0.95], [0.55, 0.82, 1.0], [0.86, 0.93, 1.0], [1.0, 0.75, 0.4]],
+      planet: [[10, 22, 40], [24, 54, 92], [80, 110, 140], [130, 170, 205], [190, 225, 245], [70, 110, 160], [14, 24, 40]],
+      atmo: [0.35, 0.65, 1.0], light: [0.85, 0.93, 1.0], glow: [0.4, 0.7, 1.0]
+    },
+    crimson: {
+      name: 'Crimson',
+      ring: [[0.85, 0.1, 0.12], [1.0, 0.45, 0.35], [0.95, 0.75, 0.65], [0.95, 0.8, 0.3]],
+      planet: [[30, 10, 12], [60, 22, 26], [110, 60, 56], [170, 70, 50], [225, 90, 60], [120, 36, 30], [36, 12, 10]],
+      atmo: [1.0, 0.3, 0.2], light: [1.0, 0.78, 0.7], glow: [1.0, 0.35, 0.25]
+    }
+  };
+  var ORDER = ['ember', 'aurora', 'amethyst', 'glacier', 'crimson'];
+
+  /* live palette: colors that GSAP tweens, shared by reference with the shaders */
+  var P = {
+    inner: new THREE.Color(), mid: new THREE.Color(), outer: new THREE.Color(), accent: new THREE.Color(),
+    atmo: new THREE.Color(), light: new THREE.Color(), glow: new THREE.Color(), s: []
+  };
+  for (var si = 0; si < 7; si++) P.s.push(new THREE.Color());
+
+  /* ---------- planet ---------- */
+  var PW = 1024, PH = 512;
+  var planetCanvas = document.createElement('canvas');
+  planetCanvas.width = PW; planetCanvas.height = PH;
+  var pctx = planetCanvas.getContext('2d');
+  var stopsAt = [0, 0.22, 0.40, 0.52, 0.68, 0.86, 1];
+  var rowN = new Float32Array(PH), rowM = new Float32Array(PH);
+  for (var y0 = 0; y0 < PH; y0++) {
+    var v0 = y0 / (PH - 1);
+    rowN[y0] = Math.sin(v0 * 70 + Math.sin(v0 * 13) * 2.2) * 0.5 + 0.5;
+    rowM[y0] = Math.sin(v0 * 190 + 1.7) * 0.5 + 0.5;
+  }
+  var strokes = [];
+  for (var sk = 0; sk < 260; sk++) {
+    strokes.push({
+      y: rnd() * PH, len: 80 + rnd() * 380, x: rnd() * PW, hgt: 1 + rnd() * 2.5,
+      style: 'rgba(' + (rnd() < 0.5 ? '255,220,170' : '20,14,10') + ',' + (0.04 + rnd() * 0.07).toFixed(3) + ')'
+    });
+  }
+  var planetTex = new THREE.CanvasTexture(planetCanvas);
+  planetTex.anisotropy = 4;
+
+  function drawPlanet() {
+    for (var y = 0; y < PH; y++) {
+      var v = y / (PH - 1), i = 0;
+      while (i < 5 && v > stopsAt[i + 1]) i++;
+      var k = (v - stopsAt[i]) / (stopsAt[i + 1] - stopsAt[i]);
+      var a = P.s[i], b = P.s[i + 1];
+      var f = (0.74 + 0.34 * rowN[y] + 0.1 * rowM[y]) * 255;
+      pctx.fillStyle = 'rgb(' + Math.min(255, lerp(a.r, b.r, k) * f | 0) + ',' + Math.min(255, lerp(a.g, b.g, k) * f | 0) + ',' + Math.min(255, lerp(a.b, b.b, k) * f | 0) + ')';
+      pctx.fillRect(0, y, PW, 1);
+    }
+    for (var j = 0; j < strokes.length; j++) {
+      var s = strokes[j];
+      pctx.fillStyle = s.style;
+      pctx.fillRect(s.x, s.y, s.len, s.hgt);
+      pctx.fillRect(s.x - PW, s.y, s.len, s.hgt);
+    }
+    planetTex.needsUpdate = true;
+  }
+
+  var planet = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 96, 64),
+    new THREE.MeshStandardMaterial({ map: planetTex, roughness: 0.92, metalness: 0.0 })
+  );
+  tilt.add(planet);
+
+  var atmosphere = new THREE.Mesh(
+    new THREE.SphereGeometry(1.055, 64, 48),
+    new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: P.atmo } },
+      transparent: true, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uColor; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.2); gl_FragColor = vec4(uColor * f * 0.9, f * 0.8); }'
+    })
+  );
+  tilt.add(atmosphere);
+
+  var sun = new THREE.DirectionalLight(0xffd9a8, 3.1);
+  sun.position.set(4, -2.5, 4);
+  scene.add(sun);
+  scene.add(new THREE.AmbientLight(0x2a3a48, 0.55));
+
+  /* shared GLSL: ring gradient from the live palette */
+  var RING_GLSL = [
+    'uniform vec3 uInner; uniform vec3 uMid; uniform vec3 uOuter; uniform vec3 uAccent;',
+    'vec3 ringCol(float t){',
+    '  return t < 0.5 ? mix(uInner, uMid, smoothstep(0.0, 1.0, t / 0.5)) : mix(uMid, uOuter, smoothstep(0.0, 1.0, (t - 0.5) / 0.5));',
+    '}'
+  ].join('\n');
+  var T_GLSL = 'float tOf(float r){ return clamp((r - ' + R_IN.toFixed(3) + ') / ' + (R_OUT - R_IN).toFixed(3) + ', 0.0, 1.0); }';
+  function paletteUniforms(extra) {
+    var u = { uInner: { value: P.inner }, uMid: { value: P.mid }, uOuter: { value: P.outer }, uAccent: { value: P.accent } };
+    for (var k in extra) u[k] = extra[k];
+    return u;
+  }
+
+  /* ---------- ring dust (differential rotation) ---------- */
+  var isSmall = Math.min(window.innerWidth, window.innerHeight) < 700;
+  var DUST = isSmall ? 42000 : 78000;
+  var dPos = new Float32Array(DUST * 3), dRad = new Float32Array(DUST), dAng = new Float32Array(DUST);
+  var dSize = new Float32Array(DUST), dLum = new Float32Array(DUST), dAcc = new Float32Array(DUST), dSeed = new Float32Array(DUST);
+  for (var i = 0; i < DUST; i++) {
+    var r;
+    do { r = lerp(R_IN, R_OUT, Math.pow(rnd(), 0.9)); } while (rnd() > density(r));
+    dRad[i] = r;
+    dAng[i] = rnd() * Math.PI * 2;
+    dPos[i * 3 + 1] = (rnd() - 0.5) * 0.035 * (0.4 + r * 0.3);
+    var bright = rnd() < 0.045;
+    dSize[i] = bright ? 0.03 + rnd() * 0.04 : 0.008 + rnd() * 0.012;
+    dLum[i] = bright ? 1.6 : 0.55 + rnd() * 0.5;
+    dAcc[i] = accentFlag(r);
+    dSeed[i] = rnd();
+  }
+  var dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+  dustGeo.setAttribute('aRadius', new THREE.BufferAttribute(dRad, 1));
+  dustGeo.setAttribute('aAngle', new THREE.BufferAttribute(dAng, 1));
+  dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dSize, 1));
+  dustGeo.setAttribute('aLum', new THREE.BufferAttribute(dLum, 1));
+  dustGeo.setAttribute('aAcc', new THREE.BufferAttribute(dAcc, 1));
+  dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(dSeed, 1));
+
+  var dustUniforms = paletteUniforms({ uTime: { value: 0 }, uScale: { value: 600 }, uReveal: { value: 1 } });
+  var dust = new THREE.Points(dustGeo, new THREE.ShaderMaterial({
+    uniforms: dustUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: [
+      'attribute float aRadius; attribute float aAngle; attribute float aSize; attribute float aLum; attribute float aAcc; attribute float aSeed;',
+      'uniform float uTime; uniform float uScale; uniform float uReveal;',
+      RING_GLSL, T_GLSL,
+      'varying vec3 vColor; varying float vAlpha;',
+      'void main(){',
+      '  float w = 0.55 / pow(aRadius, 1.5);',
+      '  float a = aAngle + uTime * w;',
+      '  vec3 p = vec3(cos(a) * aRadius, position.y, sin(a) * aRadius);',
+      '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+      '  float rv = clamp((uReveal * 2.7 + 1.25 - aRadius) / 0.35, 0.0, 1.0);',
+      '  float tw = 0.75 + 0.25 * sin(uTime * 2.0 + aSeed * 40.0);',
+      '  vColor = mix(ringCol(tOf(aRadius)), uAccent, aAcc) * aLum;',
+      '  vAlpha = rv * tw;',
+      '  gl_PointSize = max(1.0, aSize * uScale / -mv.z);',
+      '  gl_Position = projectionMatrix * mv;',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'varying vec3 vColor; varying float vAlpha;',
+      'void main(){',
+      '  float d = length(gl_PointCoord - 0.5);',
+      '  float a = pow(smoothstep(0.5, 0.0, d), 1.7);',
+      '  gl_FragColor = vec4(vColor * vAlpha, a * vAlpha);',
+      '}'
+    ].join('\n')
+  }));
+  dust.frustumCulled = false;
+  tilt.add(dust);
+
+  /* ---------- ring streaks: fine concentric lines ---------- */
+  var LINES = 210, SEG = 220, VERTS = LINES * SEG * 2;
+  var lp = new Float32Array(VERTS * 3), lRad = new Float32Array(VERTS), lBr = new Float32Array(VERTS), lAcc = new Float32Array(VERTS);
+  var idx = 0, vi = 0;
+  for (var li = 0; li < LINES; li++) {
+    var rr = lerp(R_IN, R_OUT, Math.pow(rnd(), 0.95));
+    var br = density(rr) * (0.25 + rnd() * 0.75) * (rnd() < 0.08 ? 1.8 : 1.0);
+    var acc = accentFlag(rr);
+    var yo = (rnd() - 0.5) * 0.01;
+    for (var s = 0; s < SEG; s++) {
+      var a0 = s / SEG * Math.PI * 2, a1 = (s + 1) / SEG * Math.PI * 2;
+      var f0 = 0.6 + 0.4 * Math.sin(a0 * 3 + li), f1 = 0.6 + 0.4 * Math.sin(a1 * 3 + li);
+      lp[idx++] = Math.cos(a0) * rr; lp[idx++] = yo; lp[idx++] = Math.sin(a0) * rr;
+      lRad[vi] = rr; lBr[vi] = br * f0; lAcc[vi] = acc; vi++;
+      lp[idx++] = Math.cos(a1) * rr; lp[idx++] = yo; lp[idx++] = Math.sin(a1) * rr;
+      lRad[vi] = rr; lBr[vi] = br * f1; lAcc[vi] = acc; vi++;
+    }
+  }
+  var lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(lp, 3));
+  lineGeo.setAttribute('aRad', new THREE.BufferAttribute(lRad, 1));
+  lineGeo.setAttribute('aBr', new THREE.BufferAttribute(lBr, 1));
+  lineGeo.setAttribute('aAcc', new THREE.BufferAttribute(lAcc, 1));
+  var lineUniforms = paletteUniforms({ uOpacity: { value: 1 } });
+  var lines = new THREE.LineSegments(lineGeo, new THREE.ShaderMaterial({
+    uniforms: lineUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: [
+      'attribute float aRad; attribute float aBr; attribute float aAcc;',
+      RING_GLSL, T_GLSL,
+      'varying vec3 vColor;',
+      'void main(){',
+      '  vColor = mix(ringCol(tOf(aRad)), uAccent, aAcc) * aBr * 0.62;',
+      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+      '}'
+    ].join('\n'),
+    fragmentShader: 'uniform float uOpacity; varying vec3 vColor; void main(){ gl_FragColor = vec4(vColor * uOpacity, 1.0); }'
+  }));
+  lines.frustumCulled = false;
+  tilt.add(lines);
+
+  /* ---------- background: stars and distant glows ---------- */
+  var STARS = 3200, sp = new Float32Array(STARS * 3), sc = new Float32Array(STARS * 3);
+  for (var k = 0; k < STARS; k++) {
+    var u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, rad = 40 + rnd() * 30, q = Math.sqrt(1 - u * u);
+    sp[k * 3] = rad * q * Math.cos(th); sp[k * 3 + 1] = rad * u; sp[k * 3 + 2] = rad * q * Math.sin(th);
+    var warm = rnd(), l = 0.35 + rnd() * 0.65;
+    sc[k * 3] = l * (0.85 + warm * 0.15); sc[k * 3 + 1] = l * (0.85 + warm * 0.05); sc[k * 3 + 2] = l * (1.0 - warm * 0.25);
+  }
+  var starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1.3, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false })));
+
+  function glowTexture() {
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g = c.getContext('2d'), grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.25, 'rgba(255,255,255,0.5)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  var glowGeo = new THREE.BufferGeometry();
+  glowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    1.9, -2.4, -6, 2.3, -2.7, -6.4, 2.1, -2.55, -6.1, 3.4, -1.6, -8, -0.4, -3.3, -7, 4.2, 0.2, -10
+  ]), 3));
+  var glowMat = new THREE.PointsMaterial({
+    size: 0.5, map: glowTexture(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8
+  });
+  scene.add(new THREE.Points(glowGeo, glowMat));
+
+  /* ---------- layout (any screen, any orientation) ---------- */
+  var camState = { k: 1 };
+  var baseDist = 5.2;
+  function layout() {
+    var w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    var dpr = Math.min(window.devicePixelRatio || 1, w < 700 ? 1.5 : 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    var aspect = w / h;
+    baseDist = 5.2 / Math.min(1, aspect * 1.1);
+    var halfH = baseDist * Math.tan(FOV * Math.PI / 360), halfW = halfH * aspect;
+    var portrait = aspect < 0.9;
+    pivot.position.set(halfW * (portrait ? 0.45 : 0.17), halfH * (portrait ? 0.22 : 0.1), 0);
+    dustUniforms.uScale.value = (h * dpr) / (2 * Math.tan(FOV * Math.PI / 360));
+  }
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 250); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+  layout();
+
+  /* ---------- palette switching ---------- */
+  var currentKey = 'ember', palTween = null;
+  var paletteEl = document.getElementById('palette');
+  var swatchEls = {};
+
+  function hex(a) {
+    function h(v) { var n = Math.round(clamp(v, 0, 1) * 255).toString(16); return n.length < 2 ? '0' + n : n; }
+    return '#' + h(a[0]) + h(a[1]) + h(a[2]);
+  }
+  ORDER.forEach(function (key) {
+    var d = PALETTES[key];
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.title = d.name;
+    b.setAttribute('aria-label', d.name + ' color theme');
+    b.setAttribute('aria-pressed', 'false');
+    b.style.background = 'linear-gradient(135deg, ' + hex(d.ring[0]) + ', ' + hex(d.ring[1]) + ')';
+    b.addEventListener('click', function () { applyPalette(key, true); });
+    paletteEl.appendChild(b);
+    swatchEls[key] = b;
+  });
+
+  function applyPalette(key, animate) {
+    var d = PALETTES[key];
+    if (!d) return;
+    currentKey = key;
+    ORDER.forEach(function (k) { swatchEls[k].setAttribute('aria-pressed', String(k === key)); });
+    try { localStorage.setItem('saturn-theme', key); } catch (e) {}
+    var targets = [
+      [P.inner, d.ring[0], 1], [P.mid, d.ring[1], 1], [P.outer, d.ring[2], 1], [P.accent, d.ring[3], 1],
+      [P.atmo, d.atmo, 1], [P.light, d.light, 1], [P.glow, d.glow, 1]
+    ];
+    for (var i = 0; i < 7; i++) targets.push([P.s[i], d.planet[i], 255]);
+    if (palTween) palTween.kill();
+    if (!animate || reduceMotion) {
+      targets.forEach(function (t) { t[0].setRGB(t[1][0] / t[2], t[1][1] / t[2], t[1][2] / t[2]); });
+      drawPlanet();
+    } else {
+      palTween = gsap.timeline({ onUpdate: drawPlanet, onComplete: drawPlanet });
+      targets.forEach(function (t) {
+        palTween.to(t[0], { r: t[1][0] / t[2], g: t[1][1] / t[2], b: t[1][2] / t[2], duration: 1.2, ease: 'power2.inOut' }, 0);
+      });
+    }
+  }
+  var saved = null;
+  try { saved = localStorage.getItem('saturn-theme'); } catch (e) {}
+  applyPalette(PALETTES[saved] ? saved : 'ember', false);
+
+  /* ---------- interaction: drag, touch, pinch, wheel, keys ---------- */
+  var rig = { yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, zoom: 1, zoomT: 1 };
+  var pointers = new Map(), dragging = false, pinchDist = 0;
+  var ZMIN = 0.65, ZMAX = 1.9;
+  var light = { x: 0.35, y: 0.3, tx: 0.35, ty: 0.3 };
+
+  function pinchDistance() {
+    var pts = Array.from(pointers.values());
+    return pts.length < 2 ? 0 : Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+  var qx = gsap.quickTo(tilt.position, 'x', { duration: 1.2, ease: 'power3.out' });
+  var qy = gsap.quickTo(tilt.position, 'y', { duration: 1.2, ease: 'power3.out' });
+
+  canvas.addEventListener('pointerdown', function (e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    dragging = true;
+    canvas.classList.add('grabbing');
+    rig.vyaw = 0; rig.vpitch = 0;
+    if (pointers.size === 2) pinchDist = pinchDistance();
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    var w = window.innerWidth, h = window.innerHeight;
+    light.tx = e.clientX / w - 0.5;
+    light.ty = e.clientY / h - 0.5;
+    var prev = pointers.get(e.pointerId);
+    if (!prev) {
+      if (e.pointerType === 'mouse' && !reduceMotion) {
+        qx(-light.tx * 0.35); qy(light.ty * 0.25);
+      }
+      return;
+    }
+    var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    prev.x = e.clientX; prev.y = e.clientY;
+    if (pointers.size === 1) {
+      var k = 5.2 / Math.min(w, h) * 1.1;
+      rig.yaw += dx * k * 0.0075 * 100 / 100;
+      rig.pitch = clamp(rig.pitch + dy * k * 0.0075, -0.9, 0.9);
+      rig.vyaw = dx * k * 0.0075; rig.vpitch = dy * k * 0.0075;
+    } else if (pointers.size === 2) {
+      var nd = pinchDistance();
+      if (pinchDist > 0 && nd > 0) rig.zoomT = clamp(rig.zoomT * pinchDist / nd, ZMIN, ZMAX);
+      pinchDist = nd;
+      rig.vyaw = 0; rig.vpitch = 0;
+    }
+  });
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchDist = 0;
+    if (pointers.size === 0) { dragging = false; canvas.classList.remove('grabbing'); }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', function (e) {
+    if (e.pointerType === 'mouse' && !dragging) { qx(0); qy(0); }
+  });
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    rig.zoomT = clamp(rig.zoomT * Math.exp(e.deltaY * 0.0012), ZMIN, ZMAX);
+  }, { passive: false });
+  canvas.addEventListener('keydown', function (e) {
+    var handled = true;
+    if (e.key === 'ArrowLeft') rig.vyaw = -0.025;
+    else if (e.key === 'ArrowRight') rig.vyaw = 0.025;
+    else if (e.key === 'ArrowUp') rig.vpitch = -0.02;
+    else if (e.key === 'ArrowDown') rig.vpitch = 0.02;
+    else if (e.key === '+' || e.key === '=') rig.zoomT = clamp(rig.zoomT * 0.9, ZMIN, ZMAX);
+    else if (e.key === '-') rig.zoomT = clamp(rig.zoomT * 1.1, ZMIN, ZMAX);
+    else handled = false;
+    if (handled) e.preventDefault();
+  });
+
+  function resetView() {
+    gsap.to(rig, { yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, zoomT: 1, duration: reduceMotion ? 0 : 1.1, ease: 'power3.inOut' });
+  }
+  canvas.addEventListener('dblclick', resetView);
+  document.getElementById('reset').addEventListener('click', resetView);
+
+  /* ---------- intro and controls (GSAP) ---------- */
+  var state = { reveal: 1, flow: 1 };
+  var spinOn = true;
+  var timeline;
+  var caption = document.querySelectorAll('.caption h1, .caption p');
+
+  function intro() {
+    if (timeline) timeline.kill();
+    if (reduceMotion) {
+      state.reveal = 1; camState.k = 1; tilt.rotation.set(1.05, 0, -0.5);
+      lineUniforms.uOpacity.value = 1;
+      gsap.set(caption, { opacity: 1, y: 0 });
+      return;
+    }
+    state.reveal = 0.25; camState.k = 1.7; tilt.rotation.set(0.8, 0, -0.15);
+    lineUniforms.uOpacity.value = 0;
+    gsap.set(caption, { opacity: 0, y: 10 });
+    timeline = gsap.timeline();
+    timeline
+      .to(camState, { k: 1, duration: 4, ease: 'power3.out' }, 0)
+      .to(state, { reveal: 1, duration: 3.4, ease: 'power2.out' }, 0.2)
+      .to(tilt.rotation, { z: -0.5, x: 1.05, duration: 4, ease: 'power3.inOut' }, 0)
+      .to(lineUniforms.uOpacity, { value: 1, duration: 2.4, ease: 'power1.inOut' }, 0.8)
+      .to(caption, { opacity: 1, y: 0, duration: 1.1, stagger: 0.18, ease: 'power2.out' }, 2.2);
+  }
+  intro();
+
+  document.getElementById('replay').addEventListener('click', intro);
+  var spinBtn = document.getElementById('spin');
+  spinBtn.addEventListener('click', function () {
+    spinOn = !spinOn;
+    spinBtn.setAttribute('aria-pressed', String(!spinOn));
+    spinBtn.textContent = spinOn ? 'Pause' : 'Play';
+    gsap.to(state, { flow: spinOn ? 1 : 0, duration: 0.8, ease: 'power2.out' });
+  });
+
+  /* ---------- render loop ---------- */
+  var last = performance.now(), t = 0, elapsed = 0;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    elapsed += dt;
+    t += dt * state.flow * (reduceMotion ? 0.25 : 1);
+    dustUniforms.uTime.value = t;
+    dustUniforms.uReveal.value = state.reveal;
+    planet.rotation.y += dt * 0.03 * state.flow;
+
+    /* orbit inertia */
+    if (!dragging) {
+      rig.yaw += rig.vyaw * dt * 60;
+      rig.pitch = clamp(rig.pitch + rig.vpitch * dt * 60, -0.9, 0.9);
+      var damp = Math.pow(0.94, dt * 60);
+      rig.vyaw *= damp; rig.vpitch *= damp;
+    }
+    rig.zoom += (rig.zoomT - rig.zoom) * Math.min(1, dt * 8);
+    pivot.rotation.y = rig.yaw + (reduceMotion ? 0 : 0.08 * Math.sin(elapsed * 0.3));
+    pivot.rotation.x = rig.pitch;
+
+    /* sunlight follows the pointer; colors follow the theme */
+    light.x += (light.tx - light.x) * Math.min(1, dt * 4);
+    light.y += (light.ty - light.y) * Math.min(1, dt * 4);
+    sun.position.set(light.x * 8 + 1.2, -light.y * 8 - 0.1, 4);
+    sun.color.copy(P.light);
+    glowMat.color.copy(P.glow);
+
+    camera.position.set(0, 0, baseDist * camState.k * rig.zoom);
+    camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
