@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neumorphic Toggle – YouTube Short</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;overflow:hidden}
+
+  /* 9:16 stage – auto-scales to any screen (record this for the Short) */
+  .stage{
+    position:absolute;left:50%;top:50%;
+    width:540px;height:960px;
+    transform:translate(-50%,-50%) scale(1);
+    background:radial-gradient(circle at 50% 30%,#31343b 0%,#25282d 70%);
+    font-family:"Inter",system-ui,sans-serif;
+    overflow:hidden;
+  }
+
+  .title{
+    position:absolute;top:44px;left:0;width:100%;text-align:center;
+    font-size:46px;font-weight:900;letter-spacing:1px;
+    color:#2c2f35;
+    text-shadow:0 -1px 0 #3b3f47,0 3px 6px #0006;
+  }
+
+  /* ---------- TOGGLE ---------- */
+  .toggles{position:absolute;top:130px;left:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:64px}
+
+  .toggle{
+    position:relative;width:360px;height:128px;border-radius:64px;
+    background:#1d1f24;
+    border:2px solid #3a3e46;
+    box-shadow:0 18px 30px #0007, 0 0 0 6px #23262b, inset 0 4px 10px #000a;
+    cursor:pointer;overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .glow{position:absolute;inset:8px;border-radius:56px;opacity:0}
+  .blue{background:linear-gradient(90deg,#0a4f8a,#0aa0ff);box-shadow:inset 0 0 34px #00b4ff}
+  .red {background:linear-gradient(270deg,#7a0000,#ff1010);box-shadow:inset 0 0 34px #ff2a2a}
+
+  .label{
+    position:absolute;top:50%;transform:translateY(-50%);
+    font-size:32px;font-weight:900;color:#fff;
+    text-shadow:0 0 14px currentColor;opacity:0;
+  }
+  .l-on {right:44px}
+  .l-off{left:36px}
+
+  .knob{
+    position:absolute;left:8px;top:8px;width:236px;height:112px;border-radius:56px;
+    background:linear-gradient(180deg,#4b505d 0%,#343843 55%,#2c2f38 100%);
+    box-shadow:0 14px 22px #000a, inset 0 2px 0 #ffffff30, inset 0 -3px 6px #0006;
+    display:grid;place-items:center;
+  }
+  .dots{display:grid;grid-template-columns:repeat(5,7px);gap:11px}
+  .dots i{
+    width:7px;height:7px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#5a5f6c,#23262d);
+    box-shadow:0 1px 0 #ffffff22;
+  }
+
+  /* ---------- CODE PANEL ---------- */
+  .code{
+    position:absolute;left:24px;right:24px;bottom:28px;top:560px;
+    background:#14161a;border:1px solid #2b2f38;border-radius:18px;
+    padding:18px 20px;
+    font:600 15px/1.55 "JetBrains Mono","Fira Code",ui-monospace,monospace;
+    color:#d6deeb;white-space:pre;overflow:hidden;
+    box-shadow:0 10px 30px #0008;
+  }
+  .code .dotrow{display:flex;gap:7px;margin-bottom:12px}
+  .code .dotrow b{width:11px;height:11px;border-radius:50%}
+  .c-kw{color:#c792ea}.c-fn{color:#82aaff}.c-str{color:#ecc48d}
+  .c-num{color:#f78c6c}.c-cm{color:#637777;font-style:italic}.c-pr{color:#7fdbca}
+  .c-blue{color:#29b6ff}.c-red{color:#ff5252}
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <div class="title">FIGMA MODE</div>
+
+  <div class="toggles">
+    <!-- TOGGLE 1 : starts ON -->
+    <div class="toggle" id="t1">
+      <div class="glow blue"></div><div class="glow red"></div>
+      <div class="label l-on">ON</div><div class="label l-off">OFF</div>
+      <div class="knob"><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
+    <!-- TOGGLE 2 : starts OFF -->
+    <div class="toggle" id="t2">
+      <div class="glow blue"></div><div class="glow red"></div>
+      <div class="label l-on">ON</div><div class="label l-off">OFF</div>
+      <div class="knob"><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
+  </div>
+
+  <div class="code"><div class="dotrow"><b style="background:#ff5f56"></b><b style="background:#ffbd2e"></b><b style="background:#27c93f"></b></div><span class="c-cm">// GSAP – the only code you need</span>
+<span class="c-kw">const</span> <span class="c-pr">DIST</span> = <span class="c-num">108</span>; <span class="c-cm">// track − knob − padding</span>
+
+<span class="c-kw">function</span> <span class="c-fn">flip</span>(<span class="c-pr">el</span>, <span class="c-pr">on</span>){
+  gsap.<span class="c-fn">to</span>(el.<span class="c-pr">knob</span>, {
+    x: on ? <span class="c-num">0</span> : DIST,
+    duration: <span class="c-num">.6</span>,
+    ease: <span class="c-str">"back.out(1.6)"</span>
+  });
+  gsap.<span class="c-fn">to</span>(el.<span class="c-blue">blue</span>, { opacity: on ? <span class="c-num">1</span> : <span class="c-num">0</span> });
+  gsap.<span class="c-fn">to</span>(el.<span class="c-red">red</span>,  { opacity: on ? <span class="c-num">0</span> : <span class="c-num">1</span> });
+}
+<span class="c-cm">/* CSS glow */</span>
+.blue { box-shadow: <span class="c-kw">inset</span> <span class="c-num">0 0 34px</span> <span class="c-blue">#00b4ff</span> }</div>
+</div>
+
+<script>
+  /* fit stage to screen */
+  const stage = document.getElementById('stage');
+  function fit(){
+    const s = Math.min(innerWidth/540, innerHeight/960);
+    stage.style.transform = `translate(-50%,-50%) scale(${s})`;
+  }
+  addEventListener('resize', fit); fit();
+
+  /* ---------- toggle logic ---------- */
+  const DIST = 108; // 360 (track) - 236 (knob) - 16 (padding)
+
+  function make(id){
+    const root = document.getElementById(id);
+    return {
+      root,
+      knob: root.querySelector('.knob'),
+      blue: root.querySelector('.blue'),
+      red : root.querySelector('.red'),
+      lOn : root.querySelector('.l-on'),
+      lOff: root.querySelector('.l-off'),
+      on: true
+    };
+  }
+
+  function flip(t, on, instant){
+    t.on = on;
+    const d = instant ? 0 : 0.6;
+    gsap.to(t.knob, { x: on ? 0 : DIST, duration: d, ease: "back.out(1.6)" });
+    gsap.to(t.blue, { opacity: on ? 1 : 0, duration: d });
+    gsap.to(t.red,  { opacity: on ? 0 : 1, duration: d });
+    gsap.to(t.lOn,  { opacity: on ? 1 : 0, duration: d });
+    gsap.to(t.lOff, { opacity: on ? 0 : 1, duration: d });
+    if(!instant){
+      // little squash & stretch for the "press" feel
+      gsap.fromTo(t.knob, { scaleX: 1.07, scaleY: .96 },
+                          { scaleX: 1, scaleY: 1, duration: .5, ease: "elastic.out(1,.4)", overwrite: false });
+    }
+  }
+
+  const t1 = make('t1'), t2 = make('t2');
+  flip(t1, true,  true);
+  flip(t2, false, true);
+
+  // click / tap to toggle
+  [t1, t2].forEach(t => t.root.addEventListener('click', () => { flip(t, !t.on); resetAuto(); }));
+
+  // auto loop – so the Short animates by itself while recording
+  let timer;
+  function auto(){
+    timer = setInterval(() => { flip(t1, !t1.on); flip(t2, !t2.on); }, 1800);
+  }
+  function resetAuto(){ clearInterval(timer); auto(); }
+  auto();
+</script>
+</body>
+</html>
