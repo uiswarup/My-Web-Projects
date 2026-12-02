@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Frosted Glass Toggle - GSAP Stardust</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;display=swap" rel="stylesheet"/>
+<style>
+:root {
+    --primary-pink: #ff007f;
+    --primary-blue: #00e5ff;
+    --glow-white: rgba(255, 255, 255, 0.9);
+}
+
+body {
+    font-family: "Inter", sans-serif;
+    background-color: #d5dce8;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Background blobs ---------- */
+.bg-gradient-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    opacity: 0.3;
+    overflow: hidden;
+}
+.bg-blob-pink, .bg-blob-blue {
+    position: absolute;
+    width: 400px;
+    height: 400px;
+    border-radius: 50%;
+    filter: blur(120px);
+}
+.bg-blob-pink { top: -100px; left: -100px; background: var(--primary-pink); }
+.bg-blob-blue { bottom: -100px; right: -100px; background: var(--primary-blue); }
+
+.control-panel {
+    max-width: 600px;
+    width: 100%;
+    padding: 3rem 2rem;
+}
+
+/* ---------- Toggle ---------- */
+.toggle-stage {
+    position: relative;
+    display: inline-block;
+}
+
+.toggle-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-aura {
+    position: absolute;
+    inset: -30px;
+    border-radius: 999px;
+    background:
+        radial-gradient(circle at 25% 50%, rgba(255, 0, 127, 0.38), transparent 60%),
+        radial-gradient(circle at 75% 50%, rgba(0, 229, 255, 0.38), transparent 60%);
+    filter: blur(28px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.toggle-track {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 320px;
+    height: 160px;
+    background: rgba(226, 232, 240, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 80px;
+    cursor: pointer;
+    box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.08),
+                inset -3px -3px 8px rgba(255, 255, 255, 0.7);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.track-fill {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 0, 127, 0.14), rgba(0, 229, 255, 0.14));
+    opacity: 0;
+    pointer-events: none;
+}
+
+.knob-label {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+.knob-label span {
+    position: absolute;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    padding-left: 0.12em;
+}
+.knob-text-off {
+    color: #475569;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.knob-text-on {
+    color: #e6006f;
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.95), 0 0 20px rgba(255, 0, 127, 0.45);
+    opacity: 0;
+}
+
+.glass-knob {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 140px;
+    height: 140px;
+    background: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(14px) saturate(200%);
+    -webkit-backdrop-filter: blur(14px) saturate(200%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    box-shadow: 0 12px 35px -10px rgba(0, 0, 0, 0.2),
+                inset 0 3px 7px rgba(255, 255, 255, 0.6);
+    border-radius: 50%;
+    z-index: 10;
+    overflow: hidden;
+    will-change: transform;
+}
+
+.led-glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 75%;
+    height: 75%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, var(--glow-white) 0%, rgba(255, 255, 255, 0) 75%);
+    filter: blur(6px);
+    opacity: 0;
+    z-index: 1;
+}
+
+.stardust-container {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.stardust-pink,
+.stardust-blue {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background-image: url(https://lh3.googleusercontent.com/aida-public/AB6AXuCIp59WjGosUc6JbJZLnjHuQCPK80aTsbGMtWyYDpB3FbUsN9TtcyAG8OjqDjGmcwuY0-kGb6Hj6McdWSQy83_D4rCw9J-8Bq8pgipz2M-cVrRfTN7RGwQqSU1fJjxNQx2zBib2mQZTT6dgaifnpESHoMxyH42TuilvsYWZ3_rslCjiwxfgAaewJ2xudDEcloov29gpC7NHaG_deid9vnzt1cg7qP93jJpY1Nq5CSlkaoqT2L6va8gbkqs2lXY0fgpA9oO2q4rBA0Z5);
+    background-size: cover;
+    opacity: 0;
+    mix-blend-mode: screen;
+}
+.stardust-pink {
+    filter: hue-rotate(280deg) brightness(1.5) saturate(2);
+    animation: swirl-ccw 12s linear infinite;
+}
+.stardust-blue {
+    filter: hue-rotate(180deg) brightness(1.5) saturate(2);
+    animation: swirl-cw 15s linear infinite;
+}
+@keyframes swirl-cw  { from { transform: scale(1.4) rotate(0deg); }   to { transform: scale(1.4) rotate(360deg); } }
+@keyframes swirl-ccw { from { transform: scale(1.4) rotate(360deg); } to { transform: scale(1.4) rotate(0deg); } }
+
+.sparkles { position: absolute; inset: 0; opacity: 0; }
+.sparkle {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0;
+    animation: blink 3s infinite ease-in-out;
+}
+.sparkle-pink { background: var(--primary-pink); box-shadow: 0 0 6px var(--primary-pink); }
+.sparkle-blue { background: var(--primary-blue); box-shadow: 0 0 6px var(--primary-blue); }
+@keyframes blink {
+    0%, 100% { opacity: 0; transform: scale(0.3); }
+    50%      { opacity: 0.9; transform: scale(1.1); }
+}
+
+.knob-highlight {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom right, transparent, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.25));
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* burst particles + rings (created by GSAP) */
+.fx-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+}
+.particle {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.ring {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    border-radius: 50%;
+    border: 2px solid;
+    pointer-events: none;
+}
+
+.toggle-input:focus-visible + .toggle-aura + .toggle-track {
+    outline: 3px solid rgba(255, 0, 127, 0.45);
+    outline-offset: 6px;
+}
+
+@media (max-width: 576px) {
+    .control-panel { padding: 2rem 1rem; }
+    .toggle-track { width: 240px; height: 120px; border-radius: 60px; }
+    .glass-knob { width: 100px; height: 100px; }
+    .knob-label span { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-gradient-overlay">
+    <div class="bg-blob-pink"></div>
+    <div class="bg-blob-blue"></div>
+</div>
+
+<div class="control-panel">
+    <div class="text-center mb-5 title-block">
+        <h1 class="fw-semibold text-dark mb-2" style="font-size: 2rem;">System Controls</h1>
+        <p class="text-muted small mb-0">Vibrant Stardust Edition</p>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-center mb-4">
+        <div class="toggle-stage" id="stage">
+            <input type="checkbox" class="toggle-input" id="mainToggle" aria-label="Toggle power">
+            <div class="toggle-aura" id="aura"></div>
+
+            <label class="toggle-track" for="mainToggle" id="track">
+                <div class="track-fill" id="fill"></div>
+                <div class="glass-knob" id="knob">
+                    <div class="led-glow" id="glow"></div>
+                    <div class="stardust-container">
+                        <div class="stardust-pink"></div>
+                        <div class="stardust-blue"></div>
+                        <div class="sparkles" id="sparkles">
+                            <div class="sparkle sparkle-pink" style="width: 8px; height: 8px; top: 20%; left: 30%; animation-delay: 0.1s;"></div>
+                            <div class="sparkle sparkle-pink" style="width: 5px; height: 5px; top: 60%; left: 70%; animation-delay: 0.8s;"></div>
+                            <div class="sparkle sparkle-pink" style="width: 8px; height: 8px; top: 80%; left: 40%; animation-delay: 1.5s;"></div>
+                            <div class="sparkle sparkle-blue" style="width: 8px; height: 8px; top: 40%; left: 20%; animation-delay: 0.4s;"></div>
+                            <div class="sparkle sparkle-blue" style="width: 5px; height: 5px; top: 15%; left: 60%; animation-delay: 1.2s;"></div>
+                            <div class="sparkle sparkle-blue" style="width: 8px; height: 8px; top: 70%; left: 80%; animation-delay: 2.0s;"></div>
+                        </div>
+                    </div>
+                    <div class="knob-highlight"></div>
+                    <div class="knob-label">
+                        <span class="knob-text-off" id="lblOff">OFF</span>
+                        <span class="knob-text-on" id="lblOn">ON</span>
+                    </div>
+                </div>
+            </label>
+
+            <div class="fx-layer" id="fx"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script>
+(function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var toggle = $('mainToggle'), stage = $('stage'), track = $('track'), knob = $('knob'),
+        fill = $('fill'), aura = $('aura'), glow = $('glow'), sparkles = $('sparkles'),
+        lblOn = $('lblOn'), lblOff = $('lblOff'), fx = $('fx');
+
+    var stardust = document.querySelectorAll('.stardust-pink, .stardust-blue');
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var PAD = 10;
+    var tl = null;
+
+    function travel() {
+        return track.clientWidth - knob.offsetWidth - PAD * 2;
+    }
+
+    /* ---------- Particle burst + ring ---------- */
+    function ring(cx, cy, color) {
+        var r = document.createElement('div');
+        r.className = 'ring';
+        r.style.left = cx + 'px';
+        r.style.top = cy + 'px';
+        r.style.borderColor = color;
+        fx.appendChild(r);
+        gsap.fromTo(r,
+            { scale: 0.4, opacity: 0.85 },
+            { scale: 3.4, opacity: 0, duration: 0.9, ease: 'power2.out', onComplete: function () { r.remove(); } });
+    }
+
+    function burst(cx, cy) {
+        var colors = ['#ff007f', '#00e5ff', '#b388ff'];
+        var count = 16;
+        for (var i = 0; i < count; i++) {
+            var p = document.createElement('span');
+            var c = colors[i % colors.length];
+            p.className = 'particle';
+            p.style.left = cx + 'px';
+            p.style.top = cy + 'px';
+            p.style.background = c;
+            p.style.boxShadow = '0 0 8px ' + c;
+            fx.appendChild(p);
+            var a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+            var dist = 60 + Math.random() * 70;
+            gsap.fromTo(p,
+                { x: 0, y: 0, scale: 1, opacity: 1 },
+                { x: Math.cos(a) * dist, y: Math.sin(a) * dist, scale: 0, opacity: 0,
+                  duration: 0.7 + Math.random() * 0.4, ease: 'power3.out',
+                  onComplete: (function (el) { return function () { el.remove(); }; })(p) });
+        }
+    }
+
+    function knobCenter(on) {
+        return {
+            x: 1 + PAD + knob.offsetWidth / 2 + (on ? travel() : 0),
+            y: track.offsetHeight / 2
+        };
+    }
+
+    /* ---------- State change ---------- */
+    function setState(on) {
+        if (tl) tl.kill();
+        tl = gsap.timeline();
+        var x = on ? travel() : 0;
+
+        // Knob: squash & stretch -> glide -> elastic settle
+        tl.to(knob, { scaleX: 1.22, scaleY: 0.9, duration: 0.14, ease: 'power2.out' }, 0)
+          .to(knob, { x: x, duration: 0.55, ease: 'back.out(0.9)' }, 0.1)
+          .to(knob, { scaleX: 1, scaleY: 1, duration: 0.7, ease: 'elastic.out(1, 0.45)' }, 0.3);
+
+        // Page + track visuals
+        tl.to(document.body, { backgroundColor: on ? '#ffffff' : '#d5dce8', duration: 0.7, ease: 'power2.inOut' }, 0)
+          .to('.bg-gradient-overlay', { opacity: on ? 0.45 : 0.3, duration: 0.8 }, 0)
+          .to('.bg-blob-pink', { scale: on ? 1.25 : 1, duration: 1.2, ease: 'power2.out' }, 0)
+          .to('.bg-blob-blue', { scale: on ? 1.25 : 1, duration: 1.2, ease: 'power2.out' }, 0)
+          .to(fill,  { opacity: on ? 1 : 0, duration: 0.5 }, 0)
+          .to(aura,  { opacity: on ? 1 : 0, scale: on ? 1 : 0.85, duration: 0.8, ease: 'power2.out' }, 0);
+
+        // Knob inner effects
+        tl.to(glow, { opacity: on ? 1 : 0, scale: on ? 1.2 : 1, duration: 0.6 }, 0.1)
+          .to(stardust, { opacity: on ? 0.8 : 0, duration: 0.6 }, 0.1)
+          .to(sparkles, { opacity: on ? 1 : 0, duration: 0.6 }, 0.15);
+
+        // Knob text: old word rolls out, new word rolls in
+        var inEl = on ? lblOn : lblOff, outEl = on ? lblOff : lblOn;
+        tl.to(outEl, { y: on ? -28 : 28, opacity: 0, scale: 0.6, duration: 0.25, ease: 'power2.in' }, 0)
+          .fromTo(inEl, { y: on ? 28 : -28, opacity: 0, scale: 0.6 },
+                        { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(2)' }, 0.25);
+
+        // Burst effect when the knob arrives
+        if (!reduceMotion) {
+            gsap.delayedCall(0.3, function () {
+                var c = knobCenter(on);
+                ring(c.x, c.y, on ? '#ff007f' : '#94a3b8');
+                if (on) {
+                    ring(c.x, c.y, '#00e5ff');
+                    burst(c.x, c.y);
+                }
+            });
+        }
+    }
+
+    toggle.addEventListener('change', function () { setState(toggle.checked); });
+
+    /* Press feedback */
+    function press()   { gsap.to(knob, { scale: 0.92, duration: 0.15, ease: 'power2.out', overwrite: 'auto' }); }
+    function release() { if (!tl || !tl.isActive()) gsap.to(knob, { scale: 1, duration: 0.3, ease: 'back.out(2)' }); }
+    track.addEventListener('pointerdown', press);
+    track.addEventListener('pointerup', release);
+    track.addEventListener('pointerleave', release);
+    track.addEventListener('pointercancel', release);
+
+    /* Keep knob aligned on resize */
+    window.addEventListener('resize', function () {
+        gsap.set(knob, { x: toggle.checked ? travel() : 0 });
+    });
+
+    /* ---------- Intro + idle animation ---------- */
+    gsap.from('.title-block > *', { y: 24, opacity: 0, duration: 0.8, stagger: 0.12, ease: 'power3.out' });
+    gsap.from(stage, { scale: 0.6, opacity: 0, duration: 1.1, delay: 0.25, ease: 'elastic.out(1, 0.6)' });
+
+    if (!reduceMotion) {
+        gsap.to(stage, { y: -8, duration: 2.2, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+        gsap.to('.bg-blob-pink', { x: 40, y: 30, duration: 7, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+        gsap.to('.bg-blob-blue', { x: -40, y: -30, duration: 8, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+    }
+})();
+</script>
+</body>
+</html>
