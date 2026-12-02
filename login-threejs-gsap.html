@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login</title>
+<style>
+  :root {
+    --green-dark: #3f7a2e;
+    --green-main: #5a9a3a;
+    --green-light: #a9cf8a;
+    --text: #25401c;
+    --muted: #6b7f62;
+    --error: #c0392b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(150, 200, 110, .55), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(170, 215, 140, .45), transparent 45%),
+      linear-gradient(160deg, #eef6e6 0%, #fbfdf8 45%, #eaf4de 100%);
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* soft bokeh lights */
+  .bokeh span {
+    position: absolute; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,255,240,.25) 70%, transparent);
+    filter: blur(2px); pointer-events: none;
+  }
+  .bokeh span:nth-child(1){ width:70px;height:70px; top:30%; left:62%; }
+  .bokeh span:nth-child(2){ width:46px;height:46px; top:38%; left:74%; }
+  .bokeh span:nth-child(3){ width:90px;height:90px; top:52%; left:18%; opacity:.7 }
+  .bokeh span:nth-child(4){ width:34px;height:34px; top:22%; left:80%; }
+  .bokeh span:nth-child(5){ width:120px;height:120px; top:12%; left:30%; opacity:.5 }
+
+  /* floating leaves */
+  .leaf {
+    position: absolute; pointer-events: none;
+    background: linear-gradient(135deg, #7fb55a, #4f9132);
+    border-radius: 0 100% 0 100%;
+    opacity: .55; filter: blur(1.5px);
+    animation: float 9s ease-in-out infinite;
+  }
+  .leaf.l1 { width:90px;height:50px; top:18%; left:72%; transform: rotate(-25deg); }
+  .leaf.l2 { width:110px;height:60px; top:70%; left:48%; transform: rotate(20deg); animation-delay:-3s; filter: blur(3px); opacity:.4 }
+  .leaf.l3 { width:34px;height:22px; top:55%; left:78%; transform: rotate(60deg); animation-delay:-5s; }
+  .leaf.l4 { width:60px;height:34px; top:6%; left:90%; transform: rotate(35deg); opacity:.8; filter:none }
+  @keyframes float {
+    0%,100% { translate: 0 0; }
+    50% { translate: 0 -14px; }
+  }
+
+  /* wavy green bottom */
+  .wave { position: fixed; left: 0; right: 0; bottom: 0; height: 22vh; min-height: 120px; z-index: 0; pointer-events: none; }
+  .wave svg { width: 100%; height: 100%; display: block; }
+
+  main {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 32px 16px; position: relative; z-index: 2;
+  }
+
+  .card {
+    width: 100%; max-width: 400px;
+    background: rgba(255,255,255,.72);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,.9);
+    border-radius: 20px;
+    padding: 36px 32px 30px;
+    box-shadow: 0 20px 50px rgba(63,122,46,.18);
+  }
+  .logo {
+    width: 56px; height: 56px; margin: 0 auto 14px;
+    display: grid; place-items: center; border-radius: 16px;
+    background: linear-gradient(135deg, var(--green-main), var(--green-dark));
+    box-shadow: 0 8px 18px rgba(63,122,46,.35);
+  }
+  .logo svg { width: 30px; height: 30px; fill: #fff; }
+  h1 { text-align: center; font-size: 1.6rem; font-weight: 700; }
+  .sub { text-align: center; color: var(--muted); font-size: .92rem; margin: 6px 0 24px; }
+
+  label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 6px; }
+  .field { margin-bottom: 16px; }
+  .input-wrap { position: relative; }
+  input[type=text], input[type=password], input[type=email], input[type=number] {
+    width: 100%; padding: 12px 14px; font-size: 1rem;
+    border: 1.5px solid #cfe0c3; border-radius: 10px;
+    background: rgba(255,255,255,.9); color: var(--text);
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus { border-color: var(--green-main); box-shadow: 0 0 0 3px rgba(90,154,58,.2); }
+  .input-wrap input { padding-right: 46px; }
+  .toggle {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: none; border: 0; cursor: pointer; padding: 6px; color: var(--muted);
+    font-size: .8rem; font-weight: 600;
+  }
+  .toggle:hover { color: var(--green-dark); }
+
+  /* captcha */
+  .captcha { display: flex; gap: 10px; align-items: stretch; }
+  .captcha-q {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: repeating-linear-gradient(45deg, #eef6e6, #eef6e6 8px, #e3f0d6 8px, #e3f0d6 16px);
+    border: 1.5px dashed var(--green-light); border-radius: 10px;
+    font-size: 1.25rem; font-weight: 700; letter-spacing: 2px; color: var(--green-dark);
+    user-select: none; padding: 8px 10px;
+  }
+  .captcha input { width: 90px; text-align: center; }
+  .refresh {
+    border: 1.5px solid #cfe0c3; background: #fff; border-radius: 10px;
+    width: 44px; cursor: pointer; font-size: 1.1rem; color: var(--green-dark);
+    transition: background .2s, transform .3s;
+  }
+  .refresh:hover { background: #eef6e6; transform: rotate(180deg); }
+
+  .row { display: flex; justify-content: space-between; align-items: center; font-size: .86rem; margin: 4px 0 20px; }
+  .row label { display: flex; align-items: center; gap: 6px; font-weight: 500; margin: 0; cursor: pointer; }
+  .row input[type=checkbox] { accent-color: var(--green-main); width: 16px; height: 16px; }
+  a { color: var(--green-dark); text-decoration: none; font-weight: 600; }
+  a:hover { text-decoration: underline; }
+
+  button.submit {
+    width: 100%; padding: 13px; font-size: 1rem; font-weight: 700; color: #fff;
+    border: 0; border-radius: 10px; cursor: pointer;
+    background: linear-gradient(135deg, var(--green-main), var(--green-dark));
+    box-shadow: 0 8px 18px rgba(63,122,46,.3);
+    transition: transform .15s, box-shadow .15s;
+  }
+  button.submit:hover { transform: translateY(-1px); box-shadow: 0 12px 22px rgba(63,122,46,.35); }
+  button.submit:active { transform: translateY(0); }
+
+  .msg { min-height: 20px; margin-bottom: 12px; font-size: .86rem; text-align: center; font-weight: 600; }
+  .msg.error { color: var(--error); }
+  .msg.ok { color: var(--green-dark); }
+  .invalid { border-color: var(--error) !important; }
+
+  .signup { text-align: center; font-size: .88rem; margin-top: 18px; color: var(--muted); }
+
+  footer {
+    position: relative; z-index: 2;
+    text-align: center; padding: 18px 16px 22px;
+    color: #f3fbe9; font-size: .85rem; line-height: 1.6;
+  }
+  footer a { color: #fff; text-decoration: underline; font-weight: 500; }
+  footer .links { margin-top: 4px; }
+  footer .links a { margin: 0 8px; }
+
+  /* ---------- Responsive ---------- */
+  body { min-height: 100vh; min-height: 100dvh; }
+  .wave { height: clamp(110px, 20vh, 220px); }
+  footer { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+  footer .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; }
+
+  /* Large screens */
+  @media (min-width: 1200px) {
+    .card { max-width: 440px; padding: 42px 38px 34px; }
+    h1 { font-size: 1.8rem; }
+  }
+
+  /* Tablets */
+  @media (max-width: 768px) {
+    .leaf.l1 { left: 62%; }
+    .leaf.l2, .bokeh span:nth-child(5) { opacity: .3; }
+    .card { max-width: 420px; }
+  }
+
+  /* Phones */
+  @media (max-width: 480px) {
+    main { padding: 20px 14px; align-items: flex-start; padding-top: 6vh; }
+    .card { padding: 26px 18px 22px; border-radius: 16px; }
+    .logo { width: 48px; height: 48px; margin-bottom: 10px; }
+    .logo svg { width: 26px; height: 26px; }
+    h1 { font-size: 1.4rem; }
+    .sub { font-size: .88rem; margin-bottom: 18px; }
+    input[type=text], input[type=password], input[type=email], input[type=number] { font-size: 16px; } /* stops iOS zoom */
+    .captcha { flex-wrap: wrap; }
+    .captcha-q { flex: 1 1 100%; font-size: 1.15rem; padding: 12px 10px; }
+    .captcha input { flex: 1; width: auto; min-width: 0; }
+    .refresh { width: 48px; }
+    .row { flex-wrap: wrap; gap: 8px; }
+    .leaf.l1, .leaf.l3 { transform: scale(.7) rotate(-25deg); }
+    .leaf.l2 { display: none; }
+    .bokeh span { transform: scale(.7); }
+    footer { font-size: .78rem; padding: 14px 12px 18px; }
+    footer .links a { margin: 0 6px; }
+  }
+
+  /* Very small phones */
+  @media (max-width: 340px) {
+    .card { padding: 22px 14px 18px; }
+    h1 { font-size: 1.25rem; }
+    .signup, .row { font-size: .8rem; }
+  }
+
+  /* Short landscape screens */
+  @media (max-height: 560px) and (orientation: landscape) {
+    main { align-items: flex-start; padding-top: 16px; padding-bottom: 16px; }
+    .card { max-width: 480px; padding: 20px 24px; }
+    .logo { display: none; }
+    .sub { margin-bottom: 14px; }
+    .wave { height: 90px; }
+  }
+
+  /* Respect reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .leaf { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bokeh"><span></span><span></span><span></span><span></span><span></span></div>
+<div class="leaf l1"></div><div class="leaf l2"></div><div class="leaf l3"></div><div class="leaf l4"></div>
+
+<div class="wave">
+  <svg viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#6aa545"/>
+        <stop offset="1" stop-color="#3f7a2e"/>
+      </linearGradient>
+    </defs>
+    <path d="M0,70 C240,20 420,110 720,120 C1020,130 1200,70 1440,95 L1440,220 L0,220 Z" fill="#cfe3bd" opacity=".7"/>
+    <path d="M0,85 C240,35 420,125 720,135 C1020,145 1200,85 1440,110 L1440,220 L0,220 Z" fill="url(#g)"/>
+  </svg>
+</div>
+
+<main>
+  <form class="card" id="loginForm" novalidate>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22l1-2.3A4.49 4.49 0 0 0 8 20c11 0 14-9 14-18-2 2-4 5-5 6z"/></svg>
+    </div>
+    <h1>Welcome Back</h1>
+    <p class="sub">Sign in to continue to your account</p>
+
+    <div class="field">
+      <label for="username">Username or Email</label>
+      <input type="text" id="username" autocomplete="username" placeholder="Enter your username">
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="input-wrap">
+        <input type="password" id="password" autocomplete="current-password" placeholder="Enter your password">
+        <button type="button" class="toggle" id="toggle" aria-label="Show password">Show</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="captchaInput">Security Check</label>
+      <div class="captcha">
+        <div class="captcha-q" id="captchaQ" aria-live="polite">? + ? = ?</div>
+        <input type="number" id="captchaInput" inputmode="numeric" placeholder="Answer">
+        <button type="button" class="refresh" id="refresh" aria-label="New captcha" title="New captcha">&#8635;</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <label><input type="checkbox" id="remember"> Remember me</label>
+      <a href="#">Forgot password?</a>
+    </div>
+
+    <div class="msg" id="msg" role="alert"></div>
+    <button type="submit" class="submit">Login</button>
+
+    <p class="signup">Don't have an account? <a href="#">Create one</a></p>
+  </form>
+</main>
+
+<footer>
+  <div>&copy; <span id="year"></span> Your Company Name. All rights reserved.</div>
+  <div class="links"><a href="#">Privacy Policy</a>|<a href="#">Terms of Use</a>|<a href="#">Help &amp; Support</a></div>
+</footer>
+
+<script>
+  var answer = 0;
+  var $ = function (id) { return document.getElementById(id); };
+
+  $('year').textContent = new Date().getFullYear();
+
+  function newCaptcha() {
+    var a = Math.floor(Math.random() * 9) + 1;
+    var b = Math.floor(Math.random() * 9) + 1;
+    var ops = ['+', '-', '×'];
+    var op = ops[Math.floor(Math.random() * ops.length)];
+    if (op === '-' && b > a) { var t = a; a = b; b = t; }  // keep result non-negative
+    answer = op === '+' ? a + b : op === '-' ? a - b : a * b;
+    $('captchaQ').textContent = a + ' ' + op + ' ' + b + ' = ?';
+    $('captchaInput').value = '';
+  }
+
+  function show(text, type) {
+    var m = $('msg');
+    m.textContent = text;
+    m.className = 'msg ' + (type || '');
+  }
+
+  $('toggle').addEventListener('click', function () {
+    var p = $('password');
+    var hidden = p.type === 'password';
+    p.type = hidden ? 'text' : 'password';
+    this.textContent = hidden ? 'Hide' : 'Show';
+  });
+
+  $('refresh').addEventListener('click', newCaptcha);
+
+  $('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    ['username', 'password', 'captchaInput'].forEach(function (id) { $(id).classList.remove('invalid'); });
+
+    var user = $('username').value.trim();
+    var pass = $('password').value;
+    var cap = $('captchaInput').value.trim();
+
+    if (!user) { $('username').classList.add('invalid'); return show('Please enter your username or email.', 'error'); }
+    if (!pass) { $('password').classList.add('invalid'); return show('Please enter your password.', 'error'); }
+    if (cap === '') { $('captchaInput').classList.add('invalid'); return show('Please solve the security check.', 'error'); }
+    if (parseInt(cap, 10) !== answer) {
+      $('captchaInput').classList.add('invalid');
+      show('Wrong answer. Try the new question.', 'error');
+      return newCaptcha();
+    }
+
+    show('Signing in…', 'ok');
+    // TODO: send credentials to your server here, e.g.
+    // fetch('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'},
+    //   body: JSON.stringify({ username: user, password: pass, remember: $('remember').checked }) })
+    setTimeout(function () { show('Captcha verified. Connect this form to your backend.', 'ok'); }, 600);
+  });
+
+  newCaptcha();
+</script>
+</body>
+</html>
