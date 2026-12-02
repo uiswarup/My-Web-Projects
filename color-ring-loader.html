@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Color Ring Loader – GSAP</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;800;900&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { overflow: hidden; background: #eeeef1; font-family: "Inter", sans-serif; user-select: none; }
+
+  /* 9:16 frame — auto scales to screen */
+  .frame {
+    position: absolute; left: 50%; top: 50%;
+    width: 405px; height: 720px;
+    display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f3f3f6 55%, #e8e8ec 100%);
+  }
+
+  .loader { position: relative; width: 300px; height: 300px; }
+
+  /* soft neumorphic ring */
+  .base {
+    position: absolute; inset: 17px; border-radius: 50%;
+    background: linear-gradient(145deg, #f7f7f9, #e6e6ea);
+    box-shadow:
+      0 24px 50px rgba(0, 0, 0, .10),
+      inset 8px 8px 16px rgba(0, 0, 0, .06),
+      inset -8px -8px 16px #ffffff;
+  }
+
+  /* tick marks on the ring */
+  .ticks { position: absolute; inset: 0; }
+  .tick { position: absolute; left: 148px; top: 148px; width: 4px; height: 4px; border-radius: 1px; background: #b5b5bb; }
+
+  /* progress arc */
+  .arc { position: absolute; inset: 0; transform: rotate(-90deg); overflow: visible; }
+
+  /* raised center */
+  .hole {
+    position: absolute; inset: 73px; border-radius: 50%;
+    background: linear-gradient(160deg, #ffffff, #f4f4f7);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .14), 0 2px 4px rgba(0, 0, 0, .06), inset 0 2px 2px #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .num { font-weight: 900; font-size: 60px; line-height: 1; letter-spacing: -2px; color: #111; display: flex; align-items: flex-start; }
+  .num sup { font-size: 18px; font-weight: 700; margin: 8px 0 0 3px; letter-spacing: 0; }
+  .status { margin-top: 8px; font-size: 13px; font-weight: 600; color: #8e8e93; height: 16px; }
+
+  /* completion effects */
+  .wave {
+    position: absolute; inset: 17px; border-radius: 50%;
+    border: 3px solid #30d158; opacity: 0; pointer-events: none;
+  }
+  .burst { position: absolute; left: 150px; top: 150px; }
+  .spark { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #30d158; opacity: 0; }
+</style>
+</head>
+<body>
+
+<div class="frame" id="frame">
+  <div class="loader" id="loader">
+    <div class="base" id="base"></div>
+    <div class="ticks" id="ticks"></div>
+
+    <svg class="arc" id="arcSvg" viewBox="0 0 300 300">
+      <defs>
+        <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0"  stop-color="#fff" stop-opacity=".55"/>
+          <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+          <stop offset="1"  stop-color="#000" stop-opacity=".10"/>
+        </linearGradient>
+      </defs>
+      <circle id="arc"   cx="150" cy="150" r="105" fill="none" stroke="#ff3b30" stroke-width="56"/>
+      <circle id="shine" cx="150" cy="150" r="105" fill="none" stroke="url(#gloss)" stroke-width="56"/>
+    </svg>
+
+    <div class="wave" id="wave"></div>
+
+    <div class="hole" id="hole">
+      <div class="num" id="numWrap"><span id="num">1</span><sup>%</sup></div>
+      <div class="status" id="status">Loading…</div>
+    </div>
+
+    <div class="burst" id="burst"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+/* ================= SETTINGS ================= */
+const RED = "#ff3b30", YELLOW = "#ffcc00", GREEN = "#30d158";
+const C = 2 * Math.PI * 105;          // arc circumference
+
+/* ================= FIT FRAME ================= */
+const frame = document.getElementById("frame");
+function fit() {
+  const s = Math.min(innerWidth / 405, innerHeight / 720);
+  frame.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+fit(); addEventListener("resize", fit);
+
+/* ================= BUILD TICKS + SPARKS ================= */
+const ticksEl = document.getElementById("ticks");
+for (let i = 0; i < 12; i++) {
+  const a = (i / 12) * Math.PI * 2;
+  const t = document.createElement("div");
+  t.className = "tick";
+  t.style.transform = `translate(${Math.sin(a) * 105}px, ${-Math.cos(a) * 105}px) rotate(${i * 30}deg)`;
+  ticksEl.appendChild(t);
+}
+const burst = document.getElementById("burst");
+for (let i = 0; i < 18; i++) {
+  const s = document.createElement("div");
+  s.className = "spark";
+  burst.appendChild(s);
+}
+
+const arc     = document.getElementById("arc");
+const shine   = document.getElementById("shine");
+const arcSvg  = document.getElementById("arcSvg");
+const num     = document.getElementById("num");
+const numWrap = document.getElementById("numWrap");
+const status  = document.getElementById("status");
+const sparks  = gsap.utils.toArray(".spark");
+
+/* ================= COLOR: red → yellow → green ================= */
+const toYellow = gsap.utils.interpolate(RED, YELLOW);
+const toGreen  = gsap.utils.interpolate(YELLOW, GREEN);
+const colorAt  = p => (p < .5 ? toYellow(p * 2) : toGreen((p - .5) * 2));
+const darker   = c => gsap.utils.interpolate(c, "#000000")(.22);
+
+/* ================= UPDATE ================= */
+let lastStatus = "";
+function update(p) {
+  const v = Math.max(1, Math.round(p));
+  const col = colorAt(p / 100);
+  const off = C * (1 - p / 100);
+
+  num.textContent = v;
+  numWrap.style.color = darker(col);
+
+  arc.setAttribute("stroke", col);
+  [arc, shine].forEach(el => {
+    el.setAttribute("stroke-dasharray", C);
+    el.setAttribute("stroke-dashoffset", off);
+  });
+  arcSvg.style.filter = `drop-shadow(0 8px 16px ${col}66)`;
+
+  const st = v >= 100 ? "Completed ✓" : v >= 80 ? "Finishing up…" : v >= 40 ? "Almost there…" : "Loading…";
+  if (st !== lastStatus) {
+    lastStatus = st;
+    status.textContent = st;
+    status.style.color = st === "Completed ✓" ? darker(GREEN) : "#8e8e93";
+    gsap.fromTo(status, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: .4, ease: "back.out(2)" });
+    gsap.fromTo(numWrap, { scale: .9 }, { scale: 1, duration: .8, ease: "elastic.out(1.2, 0.4)" });
+  }
+}
+
+/* ================= COMPLETE EFFECT ================= */
+function celebrate() {
+  gsap.timeline()
+    .fromTo("#loader", { scale: 1 }, { scale: 1.08, duration: .18, ease: "power2.out" })
+    .to("#loader", { scale: 1, duration: 1.2, ease: "elastic.out(1.2, 0.35)" })
+    .fromTo("#wave", { scale: .95, opacity: .9 }, { scale: 1.55, opacity: 0, duration: 1.1, ease: "power2.out" }, 0)
+    .fromTo(numWrap, { scale: .7 }, { scale: 1, duration: 1.1, ease: "elastic.out(1.3, 0.35)" }, 0);
+
+  sparks.forEach((s, i) => {
+    const a = (i / sparks.length) * Math.PI * 2;
+    const r = gsap.utils.random(150, 200);
+    gsap.fromTo(s,
+      { x: Math.cos(a) * 120, y: Math.sin(a) * 120, scale: 1, opacity: 1 },
+      { x: Math.cos(a) * r, y: Math.sin(a) * r, scale: 0, opacity: 0, duration: gsap.utils.random(.8, 1.2), ease: "power3.out" });
+  });
+}
+
+/* ================= MAIN ================= */
+let tl = null;
+function play() {
+  if (tl) tl.kill();
+  gsap.killTweensOf([sparks, "#wave"]);
+  lastStatus = "";
+  const state = { p: 0 };
+  update(0);
+
+  tl = gsap.timeline();
+  tl.fromTo("#base", { scale: .6, opacity: 0 }, { scale: 1, opacity: 1, duration: .9, ease: "back.out(1.6)" })
+    .fromTo("#hole", { scale: 0 }, { scale: 1, duration: 1, ease: "elastic.out(1.1, 0.45)" }, .25)
+    .fromTo(".tick", { opacity: 0 }, { opacity: 1, stagger: .04, duration: .3 }, .45)
+    .to(state, {
+      keyframes: [
+        { p: 23,  duration: 1.0, ease: "power2.out" },
+        { p: 23,  duration: .35 },
+        { p: 58,  duration: 1.3, ease: "power2.inOut" },
+        { p: 58,  duration: .25 },
+        { p: 88,  duration: 1.1, ease: "power2.inOut" },
+        { p: 100, duration: .9,  ease: "power3.in" }
+      ],
+      onUpdate: () => update(state.p)
+    }, .9)
+    .add(celebrate)
+    .add(() => {}, "+=2.8")         // hold on 100%
+    .eventCallback("onComplete", play);  // loop for recording
+}
+
+/* click or R = restart */
+document.addEventListener("click", play);
+addEventListener("keydown", e => { if (e.key.toLowerCase() === "r") play(); });
+
+play();
+</script>
+</body>
+</html>
