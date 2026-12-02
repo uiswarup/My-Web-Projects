@@ -1,0 +1,301 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Neel Particle Wave</title>
+<style>
+:root{--bg:#020713;color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg)}
+body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+canvas{touch-action:none}
+#panel{position:fixed;left:50%;translate:-50% 0;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 32px));max-height:70%;overflow:auto;box-sizing:border-box;padding:12px;display:grid;gap:10px;border:1px solid rgba(120,190,255,.25);border-radius:14px;background:rgba(3,12,28,.82);backdrop-filter:blur(10px);color:#d8ecff;font:13px system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row>span{width:56px;opacity:.7}
+button{font:inherit;color:inherit;background:transparent;border:1px solid rgba(120,190,255,.3);border-radius:999px;padding:5px 10px;cursor:pointer}
+button[aria-pressed="true"]{background:#1d8fff;border-color:#1d8fff;color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid #ffc54d;outline-offset:2px}
+input{flex:1;min-width:0;accent-color:#1d8fff}
+#toggle{font:13px system-ui,sans-serif;position:fixed;right:calc(12px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));background:rgba(3,12,28,.82);color:#d8ecff}
+</style>
+<canvas id="c" aria-label="Animated blue and gold particle wave"></canvas>
+<button id="toggle" aria-expanded="true">Options chhupao</button>
+<div id="panel">
+  <div class="row" data-key="mode"><span>Cursor</span><button data-v="1" aria-pressed="true">Door hatao</button><button data-v="2">Kheencho</button><button data-v="3">Ghumao</button><button data-v="0">Band</button></div>
+  <div class="row" data-key="theme"><span>Color</span><button data-v="neel" aria-pressed="true">Neela</button><button data-v="hara">Hara</button><button data-v="jamuni">Jamuni</button><button data-v="aag">Aag</button></div>
+  <label class="row"><span>Taakat</span><input id="power" type="range" min="0.3" max="2" step="0.1" value="1"></label>
+  <label class="row"><span>Size</span><input id="radius" type="range" min="60" max="320" step="10" value="160"></label>
+  <label class="row"><span>Speed</span><input id="speed" type="range" min="0" max="3" step="0.1" value="1"></label>
+  <button id="restart" type="button">Shuru jaisa dikhao</button>
+  <div>Click ya tap karne par ripple banegi.</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+// Design space 736 x 1472 (y neeche ki taraf). Curves badal kar shape badal sakte ho.
+const W = 736, H = 1472;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(0, W, 0, H, -10, 10);
+const U = { uTime:{value:0}, uReveal:{value:0}, uScale:{value:1}, uMouse:{value:new THREE.Vector2()},
+  uPtr:{value:new THREE.Vector2(-999,-999)}, uForce:{value:0}, uMode:{value:1}, uRadius:{value:160},
+  uRip:{value:new THREE.Vector2()}, uRipR:{value:0}, uRipA:{value:0}, uTheme:{value:new THREE.Matrix3()} };
+
+const curve = a => new THREE.SplineCurve(a.map(p => new THREE.Vector2(...p)));
+const fold  = curve([[-60,115],[10,155],[60,185],[150,262],[232,375],[305,535],[352,690],[390,850],[432,1005],[485,1145],[565,1280],[655,1385],[730,1450],[820,1510]]);
+const top_  = curve([[150,-60],[188,30],[232,115],[300,215],[385,300],[490,365],[610,425],[720,485],[850,550]]);
+const right = curve([[120,-60],[330,230],[620,440],[810,650],[860,900],[880,1150],[870,1350],[860,1520]]);
+const low   = curve([[-80,570],[0,625],[85,695],[180,790],[265,895],[345,1005],[420,1115],[495,1220],[590,1330]]);
+const leftT = curve([[-300,-80],[-80,60],[-10,150],[-60,300],[-80,400],[-90,500],[-80,570]]);
+
+// Har cheez par ek hi wave lagti hai, isliye dots aur lines saath chalte hain
+const WAVE = `
+uniform float uTime; uniform vec2 uMouse;
+vec2 wave(vec2 p, float depth){
+  float a = sin(p.y*.0065 - uTime*.9 + p.x*.002);
+  float b = sin(p.x*.008 + uTime*.6 + p.y*.003);
+  return p + vec2(a*13. + b*4., b*9.) + uMouse*depth*2.2;
+}
+uniform vec2 uPtr,uRip; uniform float uForce,uMode,uRadius,uRipR,uRipA;
+// cursor ka asar: xy = naya position, z = chamak
+vec3 cursor(vec2 p, float amount){
+  vec2 d=p-uPtr; float len=length(d)+.001; vec2 n=d/len;
+  float f=exp(-len*len/(uRadius*uRadius))*uForce;
+  if(uMode<.5) f=0.;
+  else if(uMode<1.5) p+=n*f*uRadius*.65*amount;
+  else if(uMode<2.5) p-=n*f*min(len,uRadius*.7)*amount;
+  else { float a=f*2.4*amount; p=uPtr+mat2(cos(a),sin(a),-sin(a),cos(a))*d; }
+  vec2 q=p-uRip; float l=length(q)+.001;
+  float ring=exp(-pow((l-uRipR)/45.,2.))*uRipA;
+  p+=q/l*ring*55.*amount;
+  return vec3(p, f+ring*1.5);
+}`;
+
+const add = (obj, order) => { obj.frustumCulled = false; obj.renderOrder = order; scene.add(obj); };
+const mat = (vs, fs, uni={}) => new THREE.ShaderMaterial({
+  uniforms:{...U,...uni}, vertexShader:vs, fragmentShader:fs,
+  transparent:true, depthTest:false, depthWrite:false, side:THREE.DoubleSide,
+  blending:THREE.AdditiveBlending });
+
+/* ---------- background haze ---------- */
+add(new THREE.Mesh(new THREE.PlaneGeometry(W*5, H*3).translate(W/2, H/2, 0), new THREE.ShaderMaterial({
+  depthTest:false, depthWrite:false, side:THREE.DoubleSide, uniforms:U,
+  vertexShader:`varying vec2 p; void main(){p=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 p; uniform mat3 uTheme; uniform vec2 uPtr; uniform float uForce,uMode,uRadius;
+  float blob(vec2 c, vec2 r, float a){ vec2 q=p-c; float s=sin(a), k=cos(a); q=mat2(k,-s,s,k)*q; q/=r; return exp(-dot(q,q)); }
+  void main(){
+    vec3 col=vec3(.006,.025,.070);
+    col+=vec3(.005,.17,.38)*blob(vec2(560,430),vec2(330,115),.55);
+    col+=vec3(.002,.085,.22)*blob(vec2(690,620),vec2(260,260),0.);
+    col+=vec3(.002,.085,.21)*blob(vec2(230,1010),vec2(330,190),.5);
+    col+=vec3(.0,.06,.15)*blob(vec2(420,1230),vec2(260,190),.7);
+    col*=1.-.85*blob(vec2(620,70),vec2(330,230),.4);
+    col*=1.-.75*blob(vec2(-30,820),vec2(200,120),.6);
+    col*=1.-.65*blob(vec2(170,1470),vec2(450,170),0.);
+    col*=1.-.60*blob(vec2(110,330),vec2(150,260),-.6);
+    col*=1.-.50*blob(vec2(590,1150),vec2(190,330),-.4);
+    if(uMode>.5) col+=vec3(.0,.09,.2)*blob(uPtr,vec2(uRadius),0.)*uForce;
+    gl_FragColor=vec4(uTheme*col,1.);
+  }` })), 0);
+
+/* ---------- glowing edges ---------- */
+function ribbon(c, width, color, strength, core, depth, order){
+  const N=240, pos=[], side=[], t=[], idx=[];
+  for(let i=0;i<=N;i++){
+    const u=i/N, p=c.getPoint(u), d=c.getTangent(u), n=new THREE.Vector2(-d.y,d.x);
+    for(const s of [-1,1]){ pos.push(p.x+n.x*width*s, p.y+n.y*width*s, 0); side.push(s); t.push(u); }
+    if(i<N){ const k=i*2; idx.push(k,k+1,k+2,k+1,k+3,k+2); }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('aSide', new THREE.Float32BufferAttribute(side,1));
+  g.setAttribute('aT', new THREE.Float32BufferAttribute(t,1));
+  g.setIndex(idx);
+  add(new THREE.Mesh(g, mat(
+    WAVE+`attribute float aSide,aT; uniform float uDepth; varying float s,u,boost;
+    void main(){ s=aSide; u=aT; vec3 cur=cursor(wave(position.xy,uDepth),.4); boost=cur.z; gl_Position=projectionMatrix*modelViewMatrix*vec4(cur.xy,0.,1.); }`,
+    `uniform vec3 uColor; uniform float uStrength,uCore,uReveal,uTime,uTail; uniform mat3 uTheme; varying float s,u,boost;
+    void main(){
+      float glow=exp(-s*s*5.)*(1.-s*s);
+      float line=exp(-s*s*900.)*uCore;
+      float flow=.8+.2*sin(u*14.-uTime*1.6);
+      float draw=smoothstep(0.,.15,uReveal*1.15-u)*mix(1.,1.-smoothstep(.75,1.,u),uTail);
+      gl_FragColor=vec4(uTheme*(uColor*glow*uStrength*flow + vec3(.35,.75,1.)*line*flow)*(1.+boost*.8), draw);
+    }`, {uColor:{value:new THREE.Color().setRGB(...color)}, uStrength:{value:strength}, uCore:{value:core}, uDepth:{value:depth}, uTail:{value:c===low?1:0}})), order);
+}
+ribbon(top_, 65, [0,.34,.85], .8, 0,   10, 1);
+ribbon(top_, 20, [0,.45,1.0], .45, 0,  10, 1);
+ribbon(low,  48, [0,.27,.72], .6, 0,    8, 1);
+ribbon(low,  10, [0,.38,.9],  .5, 0,    8, 1);
+ribbon(fold, 55, [0,.20,.55], .35, 0,  16, 1);
+ribbon(fold, 38, [0,.48,1.0], .22, .9, 16, 3);
+
+/* ---------- particles ---------- */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const BLUE=[[.12,.72,1],[.2,.9,1],[.02,.45,.95]], GOLD=[[1,.74,.18],[1,.55,.08],[1,.86,.4]];
+const pick=a=>a[Math.random()*a.length|0];
+
+function points(list, soft, order){
+  const g=new THREE.BufferGeometry(), f=(k,n)=>new THREE.Float32BufferAttribute(list.flatMap(o=>o[k]),n);
+  g.setAttribute('position',f('p',3)); g.setAttribute('aColor',f('c',3));
+  g.setAttribute('aData',f('d',4)); // size, alpha, phase, depth
+  add(new THREE.Points(g, mat(
+    WAVE+`attribute vec3 aColor; attribute vec4 aData; uniform float uScale,uReveal,uSoft;
+    varying vec3 col; varying float al;
+    void main(){
+      float ph=aData.z;
+      vec2 p=wave(position.xy,aData.w);
+      p+=vec2(cos(ph*7.),sin(ph*5.))*(1.-uReveal)*220.;
+      p+=vec2(sin(uTime*.35+ph),cos(uTime*.28+ph*1.7))*(uSoft*16.+1.5);
+      vec3 cur=cursor(p,1.); p=cur.xy;
+      al=aData.y*uReveal*(.75+.25*sin(uTime*(1.+fract(ph)*2.)+ph*9.));
+      col=aColor*(1.+cur.z*.7);
+      gl_PointSize=aData.x*uScale*(1.+cur.z*.6);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,0.,1.);
+    }`,
+    `uniform float uSoft; uniform mat3 uTheme; varying vec3 col; varying float al;
+    void main(){
+      float r=length(gl_PointCoord-.5)*2.; if(r>1.) discard;
+      float sharp=(1.-smoothstep(.4,.58,r)) + .28*pow(1.-r,2.);
+      float bokeh=(1.-smoothstep(.65,1.,r))*(.85+.15*smoothstep(.2,.8,r));
+      gl_FragColor=vec4(uTheme*col, al*mix(sharp,bokeh,uSoft));
+    }`, {uSoft:{value:soft}})), order);
+}
+
+const dots=[];
+const dot=(x,y,c,size,alpha,depth)=>dots.push({p:[x,y,0],c,d:[size,alpha,rnd(0,100),depth]});
+// do curves ke beech dotted sheet
+function sheet(a,b,rows,cols,fade,depth){
+  for(let i=0;i<rows;i++) for(let j=0;j<cols;j++){
+    if(Math.random()<.22) continue;
+    const v=Math.pow(j/cols,1.15);
+    const u=Math.min(1,Math.max(0,(i+rnd(-.35,.35)+j*.28)/rows));
+    const p=a.getPoint(u).lerp(b.getPoint(u),v);
+    const big=Math.random()<.025;
+    dot(p.x+rnd(-4,4), p.y+rnd(-4,4), pick(Math.random()<.58?BLUE:GOLD),
+        big?rnd(16,25):rnd(5,10.5), (big?1:rnd(.7,1))*(1-fade*v*.8), depth);
+  }
+}
+sheet(fold, right, 125, 34, .35, 18);
+sheet(fold, top_,   80, 14, .30, 14);
+sheet(fold, leftT,  42, 18, .45, 12);
+sheet(fold, low,    70, 20, .55, 12);
+// fold line par moti jaisi dots
+for(let i=0;i<230;i++){ const p=fold.getPoint(Math.random()); dot(p.x+rnd(-7,3),p.y+rnd(-3,3),pick(BLUE),rnd(2.5,7),rnd(.4,.9),16); }
+points(dots, 0, 4);
+
+// out-of-focus bokeh: [x, y, size, gold?, alpha]
+const bk=[];
+const orb=(x,y,s,g,a)=>bk.push({p:[x,y,0],c:g?[.9,.65,.32]:[.08,.62,.85],d:[s,a,rnd(0,100),s*.45]});
+[[628,508,52,0,.75],[423,403,32,0,.85],[472,374,38,0,.35],[578,422,44,0,.25],[558,458,36,0,.28],
+ [603,537,40,1,.25],[573,567,34,1,.3],[728,604,40,1,.3],[89,701,32,1,.5],[309,998,48,1,.55],
+ [394,1005,36,1,.4],[430,1142,34,1,.45],[460,1172,38,1,.4],[427,1222,88,1,.16],[232,1245,92,0,.22],
+ [312,1272,105,0,.14],[487,1335,72,1,.4],[540,1320,36,1,.25],[594,1405,62,1,.14],[122,1035,70,0,.1],
+ [547,638,22,0,1],[496,551,18,1,1],[263,214,20,0,1],[665,802,22,1,.95],[671,880,24,0,.8]
+].forEach(o=>orb(...o));
+for(let i=0;i<55;i++){ const p=top_.getPoint(rnd(0,.8)); orb(p.x+rnd(-45,35),p.y+rnd(-15,75),rnd(10,28),Math.random()<.35,rnd(.12,.5)); }
+for(let i=0;i<45;i++) orb(rnd(480,760),rnd(470,900),rnd(10,30),Math.random()<.55,rnd(.1,.4));
+points(bk, 1, 5);
+
+/* ---------- resize (cover fit) ---------- */
+function resize(){
+  const w=innerWidth, h=innerHeight, s=Math.max(w/W, h/H);
+  renderer.setSize(w,h,false);
+  const vw=w/s, vh=h/s;
+  // chaudi screen par composition ko beech me rakho
+  camera.left=(W-vw)/2; camera.right=camera.left+vw;
+  camera.top=(H-vh)*.4; camera.bottom=camera.top+vh;
+  camera.updateProjectionMatrix();
+  U.uScale.value=s*renderer.getPixelRatio();
+}
+// desktop (landscape) par design ko screen ki chaudai me failate hain
+function fit(){
+  resize();
+  const a=innerWidth/innerHeight;
+  if(a>.75){
+    const vh=Math.max(W/a*1.5, 700);
+    camera.left=0; camera.right=W; camera.top=(H-vh)*.4; camera.bottom=camera.top+vh;
+    camera.updateProjectionMatrix();
+    U.uScale.value=Math.sqrt((innerWidth/W)*(innerHeight/vh))*renderer.getPixelRatio();
+  }
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- GSAP + controls ---------- */
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const opt={speed:still?0:1, power:1};
+const $=id=>document.getElementById(id);
+if(still){ U.uReveal.value=1; $('speed').value=0; }
+else gsap.to(U.uReveal,{value:1,duration:2.8,ease:'power3.out'});
+
+const to=(o,k,d)=>gsap.quickTo(o,k,{duration:d,ease:'power3'});
+const px=to(U.uPtr.value,'x',.45), py=to(U.uPtr.value,'y',.45);
+const mx=to(U.uMouse.value,'x',1.2), my=to(U.uMouse.value,'y',1.2);
+const force=v=>gsap.to(U.uForce,{value:v,duration:.6,overwrite:true});
+let active=false;
+// screen position -> design position
+const world=e=>[camera.left+e.clientX/innerWidth*(camera.right-camera.left),
+                camera.top+e.clientY/innerHeight*(camera.bottom-camera.top)];
+const el=renderer.domElement;
+function move(e){
+  const [x,y]=world(e);
+  if(!active){ active=true; gsap.set(U.uPtr.value,{x,y}); force(opt.power); }
+  px(x); py(y); mx((e.clientX/innerWidth-.5)*2); my((e.clientY/innerHeight-.5)*2);
+}
+function leave(){ active=false; force(0); mx(0); my(0); }
+el.addEventListener('pointermove',move);
+el.addEventListener('pointerdown',e=>{
+  move(e);
+  U.uRip.value.set(...world(e));
+  gsap.fromTo(U.uRipR,{value:0},{value:900,duration:1.8,ease:'power2.out',overwrite:true});
+  gsap.fromTo(U.uRipA,{value:opt.power},{value:0,duration:1.8,ease:'power1.in',overwrite:true});
+});
+el.addEventListener('pointerleave',leave);
+el.addEventListener('pointercancel',leave);
+el.addEventListener('pointerup',e=>{ if(e.pointerType!=='mouse') leave(); });
+
+// color themes (RGB channel mixing)
+const THEMES={
+  neel:[1,0,0, 0,1,0, 0,0,1],
+  hara:[1,0,0, 0,0,1, 0,1,0],
+  jamuni:[1,0,.5, 0,.4,0, 0,0,1],
+  aag:[0,0,1, 0,.55,0, .15,0,0]
+};
+document.querySelectorAll('[data-key] button').forEach(btn=>btn.addEventListener('click',()=>{
+  const row=btn.parentElement;
+  row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===btn));
+  if(row.dataset.key==='mode') U.uMode.value=+btn.dataset.v;
+  else {
+    const m=new THREE.Matrix3().set(...THEMES[btn.dataset.v]);
+    gsap.to(U.uTheme.value.elements,{endArray:m.elements,duration:.8});
+  }
+}));
+$('power').oninput=e=>{ opt.power=+e.target.value; if(active) force(opt.power); };
+$('radius').oninput=e=>U.uRadius.value=+e.target.value;
+$('speed').oninput=e=>opt.speed=+e.target.value;
+$('toggle').onclick=()=>{
+  const p=$('panel'); p.hidden=!p.hidden;
+  $('toggle').textContent=p.hidden?'Options dikhao':'Options chhupao';
+  $('toggle').setAttribute('aria-expanded',!p.hidden);
+};
+if(innerHeight<600) $('toggle').click();
+
+// sab kuch shuru wali halat me + intro dobara
+$('restart').onclick=()=>{
+  document.querySelector('[data-v="1"]').click();
+  document.querySelector('[data-v="neel"]').click();
+  for(const [id,v] of [['power',1],['radius',160],['speed',still?0:1]]){
+    $(id).value=v; $(id).dispatchEvent(new Event('input'));
+  }
+  leave();
+  gsap.killTweensOf([U.uForce,U.uRipR,U.uRipA,U.uMouse.value]);
+  U.uForce.value=U.uRipR.value=U.uRipA.value=0; U.uMouse.value.set(0,0);
+  mx(0); my(0);
+  U.uTime.value=0;
+  if(!still) gsap.fromTo(U.uReveal,{value:0},{value:1,duration:2.8,ease:'power3.out',overwrite:true});
+};
+
+gsap.ticker.add((t,dt)=>{ U.uTime.value+=Math.min(dt,50)/1000*opt.speed; renderer.render(scene,camera); });
+</script>
