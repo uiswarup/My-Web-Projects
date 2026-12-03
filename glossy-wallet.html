@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glossy Wallet</title>
+<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#eef3ff;touch-action:none}canvas{display:block;cursor:pointer}
+#bgs{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:center;gap:12px}
+#bgs.hide{display:none}
+#bgs button{width:32px;height:32px;border-radius:50%;border:2px solid #ffffff55;cursor:pointer}
+#bgs button.on{border-color:#fff;transform:scale(1.18)}
+
+body{font-family:Inter,system-ui,sans-serif;color:#1c2a52}
+canvas{position:fixed;inset:0}
+#wrap{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;padding:16px}
+#card{pointer-events:auto;width:min(390px,100%);box-sizing:border-box;padding:12px;border-radius:44px;background:linear-gradient(160deg,#fff,#f1f3f8);box-shadow:0 40px 70px #2b4a8a45,0 8px 20px #2b4a8a20,inset 0 0 0 2px #fff}
+#top{position:relative;border-radius:34px;padding:16px 18px 52px;color:#fff;text-align:center;overflow:hidden;background:radial-gradient(circle at 30% 0,#d5e6ff,#6ea4f7 32%,#3f7ce8 75%)}
+#top::after{content:"";position:absolute;top:0;bottom:0;width:70px;left:-120px;transform:skewX(-20deg);background:#ffffff30;animation:shine 4s infinite}
+@keyframes shine{60%,100%{left:130%}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.av{width:56px;height:56px;border-radius:50%;border:3px solid #fff9;display:grid;place-items:center;font-weight:700;color:#1c2a52;cursor:pointer;box-shadow:inset 0 6px 10px #fff9,0 8px 14px #2b4a8a30}
+.pill{display:inline-block;font-size:11px;letter-spacing:1px;padding:7px 14px;border-radius:30px;border:1px solid #ffffff66;background:#ffffff22}
+#amt{font-size:42px;font-weight:700;margin-top:12px;font-variant-numeric:tabular-nums}
+#people{display:flex;justify-content:center;gap:10px;margin-top:-30px;position:relative}
+#tx{margin:18px 4px;padding:14px 16px;border-radius:24px;background:#fff;box-shadow:0 6px 18px #2b4a8a14}
+small{color:#8a90a0}
+#btns{display:flex;gap:8px}
+button{font:inherit;height:60px;border-radius:30px;border:0;cursor:pointer;color:#1c1e26;background:linear-gradient(#fff,#eef0f5);box-shadow:0 6px 14px #2b4a8a22,inset 0 1px 0 #fff}
+.ic{width:60px;font-size:22px}
+.wide{flex:1;font-size:17px}
+#send{color:#fff;background:linear-gradient(#55565c,#17181c 45%,#000);box-shadow:0 10px 20px #0005,inset 0 2px 1px #ffffff55}
+#msg{font-size:12px;text-align:center;min-height:16px;padding-top:6px;color:#6b7285}
+canvas{position:fixed;inset:0;z-index:0}
+#wrap{z-index:1}
+#bgs{z-index:2}
+#bgs button{padding:0;height:32px}
+</style>
+</head>
+<body>
+<div id="bgs"></div>
+<div id="wrap"><div id="card">
+  <div id="top">
+    <div class="row"><span>Hi, Aarav</span><span class="pill">DEMO</span></div>
+    <div class="pill" style="margin-top:10px">YOUR BALANCE</div>
+    <div id="amt">$ 0.00</div>
+  </div>
+  <div id="people">
+    <div class="av" style="background:#b9f0c4">RK</div><div class="av" style="background:#e0d2ff">PS</div><div class="av" style="background:#ffc4cc">NM</div><div class="av" style="background:#f1d9c4">AV</div><div class="av" style="background:#bfe8ff">SJ</div>
+  </div>
+  <div id="tx">
+    <div class="row"><small>Last transaction</small><small>View all</small></div>
+    <div class="row" style="margin-top:10px"><div><b>Design Pro Plan</b><br><small>Dec 02 • 20:12</small></div><b>$60.00</b></div>
+  </div>
+  <div id="btns">
+    <button class="ic" aria-label="Settings">⚙</button><button class="ic" aria-label="Swap">⇅</button>
+    <button class="wide">Receive ↓</button><button class="wide" id="send">Send ↑</button>
+  </div>
+  <div id="msg" role="status"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script>
+/* ---------- sequin disc (plain canvas, no library needed) ---------- */
+const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+document.body.appendChild(cv);
+let W, H, R;
+function resize(){
+  const k = Math.min(devicePixelRatio,2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W*k; cv.height = H*k; cv.style.width = W+'px'; cv.style.height = H+'px';
+  cx.setTransform(k,0,0,k,0,0);
+  R = Math.min(Math.max(W,H)*.5, Math.min(W,H)*.68);   // bigger than the card
+}
+addEventListener('resize',resize); resize();
+
+const dots = [];
+for(let r=0;r<27;r++){
+  const rad = 2 + r*.5 + Math.floor(r/3)*.14;
+  const n = Math.floor(Math.PI*2*rad/.48);
+  for(let i=0;i<n;i++){
+    const k = Math.random();
+    dots.push({rad, a:i/n*Math.PI*2, seed:Math.random()*6.28,
+      accent: k<.012?[255,95,200] : k<.018?[255,170,70] : k<.06?[40,215,240] : null});
+  }
+}
+const mix = (a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const pale=[150,178,240], blue=[47,98,205], glow=[255,255,255];
+let ripples = [];
+const ripple = ()=>ripples.push(performance.now());
+cv.addEventListener('pointerdown',ripple);
+
+function draw(now){
+  cx.clearRect(0,0,W,H);
+  ripples = ripples.filter(t=>now-t<2400);
+  const u = R/16, intro = Math.min(1,now/2000);
+  for(const d of dots){
+    if(d.rad/16 > intro*1.1) continue;
+    let hit = 0;
+    for(const t of ripples){ const q=(now-t)/2400; hit += Math.max(0,1-Math.abs(d.rad-q*19)/1.4)*(1-q); }
+    const edge = d.rad + Math.sin(d.a)*.35;
+    const light = Math.min(1, Math.exp(-(((edge-11.3)/1.15)**2)) + .4*Math.exp(-(((edge-9)/2.6)**2)) + hit);
+    const tw = Math.pow(.5+.5*Math.sin(now*.003+d.seed*7),8);
+    let c = light<.5 ? mix(pale,blue,light*2) : mix(blue,glow,(light-.5)*2);
+    if(d.accent) c = mix(c,d.accent,.45+.55*tw);
+    cx.fillStyle = `rgb(${c.map(Math.round)})`;
+    cx.beginPath();
+    cx.arc(W/2+Math.cos(d.a)*d.rad*u, H/2+Math.sin(d.a)*d.rad*u, u*.215*(1+hit*.4), 0, 6.3);
+    cx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* ---------- background options ---------- */
+const BGS = ['linear-gradient(135deg,#f7faff,#dce8ff)','linear-gradient(135deg,#fbf7ff,#e8dcff)',
+  'linear-gradient(135deg,#f5ffff,#d5f1f6)','linear-gradient(135deg,#fffaf6,#ffe4d8)','#f6f7fa'];
+const bar = document.getElementById('bgs');
+function setBg(i){
+  document.body.style.background = BGS[i];
+  [...bar.children].forEach((b,j)=>b.classList.toggle('on',i===j));
+}
+BGS.forEach((css,i)=>{
+  const b = document.createElement('button');
+  b.setAttribute('aria-label','Background '+(i+1));
+  b.style.background = css; b.onclick = ()=>setBg(i); bar.appendChild(b);
+});
+addEventListener('keydown',e=>{
+  if(BGS[e.key-1]) setBg(e.key-1);
+  if(e.key.toLowerCase()==='h') bar.classList.toggle('hide');
+});
+setBg(0);
+
+/* ---------- wallet card (demo data) ---------- */
+const amt = document.getElementById('amt');
+const show = v => amt.textContent = '$ '+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+show(52002.5);
+document.querySelectorAll('#card button, .av').forEach(el=>el.addEventListener('click',()=>{
+  window.gsap && gsap.fromTo(el,{scale:.88},{scale:1,duration:.5,ease:'elastic.out(1,.4)'});
+  ripple();
+  document.getElementById('msg').textContent = 'Demo only: no real payment';
+}));
+if(window.gsap){
+  gsap.from('#card',{y:60,opacity:0,scale:.9,duration:1,delay:.3,ease:'back.out(1.5)'});
+  gsap.from('.av',{y:30,scale:0,duration:.6,delay:.8,stagger:.08,ease:'back.out(2)'});
+  gsap.from('#tx, #btns > *',{y:20,opacity:0,duration:.5,delay:1.1,stagger:.07});
+  const money = {v:0};
+  gsap.to(money,{v:52002.5,duration:2,delay:.5,ease:'power3.out',onUpdate:()=>show(money.v)});
+}
+</script>
+</body>
+</html>
