@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Age Picker</title>
+<style>
+*{margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#1f1f1f;font-family:"Segoe UI",Inter,system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{position:fixed;inset:0;pointer-events:none}
+svg{position:relative;z-index:1;width:100%;height:100%;display:block;cursor:ns-resize;outline:none}
+text{font-weight:200;dominant-baseline:central}
+#knob:active{opacity:.85}
+#colors{position:fixed;z-index:2;right:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px}
+#colors button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:inset 0 0 0 2px #1f1f1f}
+#colors button.on{border-color:#fff}
+</style>
+</head>
+<body>
+<div id="colors"></div>
+<svg id="svg" viewBox="150 20 450 510" tabindex="0" role="slider" aria-label="Age" aria-valuemin="1" aria-valuemax="100">
+  <defs>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffff45" stop-opacity=".8"/><stop offset=".35" stop-color="#ffff45" stop-opacity=".25"/><stop offset="1" stop-color="#ffff45" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="505"><stop offset="0" stop-color="#ffff45" stop-opacity=".2"/><stop offset=".5" stop-color="#ffff45"/><stop offset="1" stop-color="#ffff45" stop-opacity=".8"/></linearGradient>
+    <clipPath id="left"><path d="M0 0H341V222C341 245 321 250 321 272S341 299 341 322V560H0Z"/></clipPath>
+  </defs>
+  <ellipse cx="325" cy="272" rx="105" ry="95" fill="url(#glow)" clip-path="url(#left)"/>
+  <g id="ruler"></g>
+  <path d="M341 47V222C341 245 321 250 321 272S341 299 341 322V500" fill="none" stroke="url(#fade)" stroke-width="2.5"/>
+  <g id="knob">
+    <circle cx="375" cy="275" r="40" fill="#282828" style="filter:drop-shadow(0 6px 8px #0009)"/>
+    <circle cx="375" cy="275" r="31" fill="#222" stroke="#333" stroke-width="2"/>
+    <path d="M375 260l6 10h-12zM375 290l-6-10h12z" fill="#999"/>
+  </g>
+  <text id="big" x="505" y="274" font-size="110" text-anchor="middle" fill="#ffff45" style="font-variant-numeric:tabular-nums">18</text>
+  <text x="272" y="515" font-size="22" fill="#fff" text-anchor="middle">age</text>
+</svg>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const MIN=1, MAX=100, GAP=12.5;           // px per year
+const $=id=>document.getElementById(id), svg=$('svg');
+let value=18, target=18, drag=null;
+
+function draw(){
+  let out='';
+  for(let a=MIN;a<=MAX;a++){
+    const y=272-(a-value)*GAP;             // older ages are higher up
+    if(y<45||y>480) continue;
+    const major=a%6===0, d=Math.abs(y-272);
+    const o=Math.max(.15,1-d/260);
+    // ticks near the knob bend with the curve
+    const bend=d<50 ? 20*(1+Math.cos(Math.PI*d/50))/2 : 0;
+    out+=`<line x1="${(major?308:310)-bend}" x2="${326-bend}" y1="${y}" y2="${y}" stroke="#aaa" stroke-width="${major?2:1}" opacity="${major?o:o*.45}"/>`;
+    if(major) out+=`<text x="${288-bend}" y="${y}" font-size="${d<30?36:27}" fill="#ddd" opacity="${o}" text-anchor="end">${a}</text>`;
+    else if(d<GAP/2) out+=`<text x="${288-bend}" y="272" font-size="36" fill="#ddd" text-anchor="end">${a}</text>`;
+  }
+  // hide a major label that would collide with the centre number
+  $('ruler').innerHTML=out;
+  const now=Math.round(value);
+  $('ruler').querySelectorAll('text').forEach(t=>{
+    const d=Math.abs(t.getAttribute('y')-272);
+    if(+t.textContent!==now && d<34) t.remove();
+  });
+  $('big').textContent=now;
+  $('big').setAttribute('font-size',now>99?90:110);
+  if(now!==shown){shown=now;changed(now);}
+  svg.setAttribute('aria-valuenow',now);
+}
+const clamp=v=>Math.min(MAX,Math.max(MIN,v));
+const state={get v(){return value},set v(x){value=x}};
+let shown=value;
+function set(v){
+  target=clamp(Math.round(v));
+  gsap.to(state,{v:target,duration:.7,ease:'back.out(1.6)',overwrite:true,onUpdate:draw});
+}
+// called by draw() whenever the whole number changes
+function changed(n){
+  gsap.fromTo('#big',{scale:1.18,svgOrigin:'505 274'},{scale:1,duration:.5,ease:'elastic.out(1,.45)',overwrite:'auto'});
+  burst();
+}
+
+/* ---------- Three.js: only the yellow glow, same shape as the original design ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(0,1,1,0,-10,10);
+
+// texture covers SVG area x:220..430, y:177..367 (centre 325,272)
+const c=document.createElement('canvas'); c.width=840; c.height=760;
+const x=c.getContext('2d');
+x.scale(4,4); x.translate(-220,-177);
+x.clip(new Path2D('M0 0H341V222C341 245 321 250 321 272S341 299 341 322V560H0Z'));
+x.translate(325,272); x.scale(105,95);
+let g=x.createRadialGradient(0,0,0,0,0,1);
+function paint(hex){
+  g=x.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,hex+'cc'); g.addColorStop(.35,hex+'40'); g.addColorStop(1,hex+'00');
+  x.clearRect(-1,-1,2,2); x.fillStyle=g; x.fillRect(-1,-1,2,2);
+}
+paint('#ffff45');
+const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+const glow=new THREE.Mesh(new THREE.PlaneGeometry(210,190), new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+scene.add(glow);
+document.querySelector('ellipse').style.display='none';   // Three.js glow replaces the SVG one
+
+const COLORS={Yellow:'#ffff45',Cyan:'#35e7ff',Green:'#5dff8f',Pink:'#ff5fb0',Orange:'#ff9f40',Purple:'#b18cff'};
+function setColor(hex,btn){
+  document.querySelectorAll('#fade stop, #glow stop').forEach(st=>st.setAttribute('stop-color',hex));
+  $('big').setAttribute('fill',hex);
+  paint(hex); tex.needsUpdate=true; burst();
+  [...$('colors').children].forEach(el=>el.classList.toggle('on',el===btn));
+}
+Object.entries(COLORS).forEach(([name,hex],i)=>{
+  const el=document.createElement('button');
+  el.title=name; el.setAttribute('aria-label',name); el.style.background=hex;
+  if(!i) el.className='on';
+  el.onclick=()=>setColor(hex,el);
+  $('colors').appendChild(el);
+});
+const energy={e:0};
+function burst(){ gsap.fromTo(energy,{e:1},{e:0,duration:.6,ease:'power2.out',overwrite:true}); }
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  camera.right=innerWidth; camera.top=innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize); resize();
+renderer.setAnimationLoop(t=>{
+  const m=svg.getScreenCTM();   // SVG to screen coordinates
+  glow.position.set(m.a*325+m.e, innerHeight-(m.d*272+m.f), 0);
+  glow.scale.setScalar(m.a);
+  glow.material.opacity=Math.min(1,.85+.1*Math.sin(t*.003)+energy.e*.15);   // soft breathing
+  renderer.render(scene,camera);
+});
+
+svg.addEventListener('pointerdown',e=>{gsap.killTweensOf(state);drag={y:e.clientY,v:value};svg.setPointerCapture(e.pointerId);svg.focus();});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const scale=svg.getScreenCTM().a;
+  value=clamp(drag.v+(e.clientY-drag.y)/scale/GAP);
+  draw();
+});
+const end=()=>{ if(drag){drag=null;set(value);} };
+svg.addEventListener('pointerup',end);
+svg.addEventListener('pointercancel',end);
+addEventListener('wheel',e=>{if(e.deltaY)set(target-Math.sign(e.deltaY));});
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'){e.preventDefault();set(target+1);}
+  if(e.key==='ArrowDown'){e.preventDefault();set(target-1);}
+});
+draw();
+
+/* ---------- intro ---------- */
+gsap.from('#knob',{scale:0,svgOrigin:'375 275',duration:.8,delay:.3,ease:'back.out(2)'});
+gsap.from('#big',{opacity:0,x:60,duration:1,delay:.4,ease:'expo.out'});
+gsap.from(state,{v:1,duration:1.8,ease:'power3.inOut',onUpdate:draw});
+</script>
+</body>
+</html>
