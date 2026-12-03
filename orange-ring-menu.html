@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ring Menu</title>
+<style>
+  *{margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:linear-gradient(135deg,#f6e9d9,#d8cab9);font-family:Helvetica,Arial,sans-serif;user-select:none;touch-action:none}
+  svg{width:100%;height:100%;display:block}
+  .btn{cursor:pointer}
+</style>
+</head>
+<body>
+<svg id="svg" viewBox="-180 -190 440 380">
+  <defs><filter id="sh" x="-30%" y="-50%" width="160%" height="220%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-opacity=".25"/></filter></defs>
+  <g id="menu">
+    <circle r="135" fill="#d5c2aa"/>
+    <circle r="102" fill="none" stroke="#c23f16" stroke-width="45"/>
+    <circle id="core" class="btn" r="65" fill="#e0d2c0"/>
+    <g id="icons"></g>
+    <g id="tab" filter="url(#sh)">
+      <path d="M72 -13 Q72 -21 84 -22 L206 -36 Q222 -38 222 -22 L222 22 Q222 38 206 36 L84 22 Q72 21 72 13Z" fill="#fff"/>
+      <g id="tabIcon" transform="translate(98 0)"></g>
+      <text id="label" x="118" y="5" font-size="14" font-weight="700" fill="#b09a7c"></text>
+    </g>
+  </g>
+</svg>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script>
+// name, icon path (drawn in a -10..10 box)
+const ITEMS = [
+  ['Location',  'M0 10C-4 5-7 1-7-3a7 7 0 1 1 14 0c0 4-3 8-7 13zM0-6a3 3 0 1 0 .1 0z'],
+  ['Reports',   'M-8-8H8V8H-8zM-5-4V-2H5V-4zM-5 1V3H5V1z'],
+  ['Analytics', 'M-1-9A9 9 0 1 0 9 1H-1zM2-10V-2H10A8 8 0 0 0 2-10z'],
+  ['Messages',  'M-9-7H9V5H0L-6 10V5H-9z'],
+  ['Favourite', 'M0-10L3-3H10L4 2L6 9L0 5L-6 9L-4 2L-10-3H-3z'],
+  ['Comments',  'M0-8C13-8 13 7 0 7L-8 10L-6 4C-13-2-8-8 0-8z'],
+  ['Profile',   'M0-10a5 5 0 1 0 .1 0zM-9 10C-9-1 9-1 9 10z'],
+  ['Support',   'M0-10a10 10 0 1 0 .1 0zM0-4a4 4 0 1 1-.1 0z']
+];
+const N = ITEMS.length, STEP = 360/N, NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const wrap = v => ((v % N) + N + N/2) % N - N/2;
+
+function make(tag, attrs, parent){
+  const el = document.createElementNS(NS, tag);
+  for(const k in attrs) el.setAttribute(k, attrs[k]);
+  parent.appendChild(el); return el;
+}
+
+const icons = ITEMS.map(([,d],i)=>{
+  const g = make('g',{class:'btn'},$('icons'));
+  make('circle',{r:20,fill:'transparent'},g);
+  make('path',{d,fill:'#fff','fill-rule':'evenodd'},g);
+  g.onclick = ()=>goStep(target + wrap(i-target));
+  return g;
+});
+
+const state = {pos:0, open:1};
+let target = 0, shown = -1, isOpen = true;
+
+function render(){
+  const active = ((Math.round(state.pos)%N)+N)%N;
+  icons.forEach((g,i)=>{
+    const o = wrap(i-state.pos);
+    const a = o*STEP*Math.PI/180 - (1-state.open)*2;
+    const r = 102*state.open;
+    g.setAttribute('transform',`translate(${Math.cos(a)*r} ${Math.sin(a)*r}) rotate(${o*STEP*.25})`);
+    g.style.opacity = Math.min(1,Math.abs(o)*1.6) * state.open;   // hide under the tab
+  });
+  if(active !== shown){
+    shown = active;
+    $('label').textContent = ITEMS[active][0];
+    $('tabIcon').innerHTML = `<path d="${ITEMS[active][1]}" fill="#c23f16" fill-rule="evenodd"/>`;
+    gsap.fromTo(['#label','#tabIcon'],{opacity:0},{opacity:1,duration:.35});
+  }
+}
+
+function goStep(t){
+  if(!isOpen) toggle();
+  target = t;
+  gsap.to(state,{pos:t,duration:.8,ease:'back.out(1.5)',overwrite:'auto',onUpdate:render});
+  gsap.fromTo('#tab',{scaleX:.88,svgOrigin:'72 0'},{scaleX:1,duration:.7,ease:'elastic.out(1,.45)'});
+}
+
+function toggle(){
+  isOpen = !isOpen;
+  gsap.to(state,{open:isOpen?1:0,duration:.9,ease:'power3.inOut',overwrite:'auto',onUpdate:render});
+  gsap.to('#tab',{scale:isOpen?1:0,opacity:isOpen?1:0,svgOrigin:'72 0',duration:.7,ease:isOpen?'back.out(1.7)':'back.in(1.7)'});
+}
+$('core').onclick = toggle;
+
+let lock = 0, startY = null;
+addEventListener('wheel',e=>{
+  if(Date.now()-lock < 220 || !e.deltaY) return;
+  lock = Date.now(); goStep(target + Math.sign(e.deltaY));
+});
+addEventListener('pointerdown',e=>startY=e.clientY);
+addEventListener('pointerup',e=>{
+  if(startY!==null && Math.abs(e.clientY-startY)>40) goStep(target + Math.sign(startY-e.clientY));
+  startY = null;
+});
+
+// A = auto demo for screen recording
+let demo;
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown') goStep(target+1);
+  if(e.key==='ArrowUp') goStep(target-1);
+  if(e.key==='Enter') toggle();
+  if(e.key.toLowerCase()==='a'){
+    if(demo){ demo.kill(); demo=null; return; }
+    demo = gsap.timeline({repeat:-1,repeatDelay:1});
+    for(let i=0;i<N;i++) demo.call(()=>goStep(target+1),null,i*1.1);
+    demo.call(toggle,null,N*1.1).call(toggle,null,N*1.1+1.4).to({},{duration:1},N*1.1+1.4);
+  }
+});
+
+render();
+gsap.from('#menu',{scale:0,rotation:-120,svgOrigin:'0 0',duration:1.2,ease:'back.out(1.4)'});
+</script>
+</body>
+</html>
