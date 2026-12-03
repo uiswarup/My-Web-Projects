@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glass Toggle</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#22222c}
+  canvas{display:block;cursor:pointer;touch-action:manipulation}
+  pre{position:fixed;left:5%;right:5%;bottom:3%;margin:0;padding:14px;border-radius:14px;
+      background:#0008;color:#ddd;font:12px/1.6 monospace;white-space:pre-wrap;pointer-events:none}
+  b{color:#ff9d2e;font-weight:400} i{color:#6fdc3c;font-style:normal} u{color:#6cc8ff;text-decoration:none}
+  @media (max-aspect-ratio:3/4){pre{display:block}} @media (min-aspect-ratio:3/4){pre{display:none}}
+</style>
+</head>
+<body>
+<pre><b>gsap</b>.<u>to</u>(state, {
+  t: <i>1</i>,            <u>// slide</u>
+  duration: <i>0.9</i>,
+  ease: <i>"elastic.out(1,0.75)"</i>
+});
+<b>// glass blur (shader)</b>
+<u>float</u> soft = <b>smoothstep</b>(<i>-22.</i>, <i>22.</i>, d);</pre>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+const frag = `
+precision highp float;
+uniform vec2 res, offset;
+uniform float scale;
+uniform vec2 A, B;   // x = position (0..1), y = press
+
+float circle(vec2 p, float r){ return length(p)-r; }
+float seg(vec2 p, vec2 a, vec2 b){
+  vec2 pa=p-a, ba=b-a;
+  return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.));
+}
+float pill(vec2 p, float l, float r, float y){ return seg(p, vec2(l+70.5,y), vec2(r-70.5,y))-70.5; }
+float fill(float d){ return clamp(.5-d*scale,0.,1.); }
+float smin(float a, float b, float k){
+  float h=clamp(.5+.5*(b-a)/k,0.,1.);
+  return mix(b,a,h)-k*h*(1.-h);
+}
+float sun(vec2 q){
+  float d=circle(q,16.);
+  for(int i=0;i<8;i++){
+    float a=float(i)*.785398;
+    vec2 v=vec2(cos(a),sin(a));
+    d=min(d, seg(q, v*24., v*34.)-1.8);
+  }
+  return d;
+}
+float spark(vec2 q, float r){
+  q=abs(q);
+  return (pow(q.x+.001,.6)+pow(q.y+.001,.6)-pow(r,.6))*3.;
+}
+float moon(vec2 q){
+  float d=max(circle(q,36.), -circle(q-vec2(15.,-11.),30.));
+  d=min(d, spark(q-vec2(21.,-1.),13.));
+  return min(d, spark(q-vec2(4.,-14.),6.));
+}
+
+vec3 toggle(vec3 col, vec2 p, float y, vec2 s){
+  float t=s.x, k=clamp(t,0.,1.);
+  vec3 tint=mix(vec3(.906,.502,0.), vec3(.263,.651,0.), k);
+  float l=mix(227.,178.,t), r=mix(570.,521.,t);
+  vec2 c=vec2(mix(297.,450.,t), y);
+  float R=113.*(1.-.06*s.y);
+
+  // pill + arrow
+  float dp=pill(p,l,r,y);
+  col=mix(col,tint,fill(dp));
+  float dir=mix(1.,-1.,k);
+  vec2 a=p-vec2(mix(524.,224.,k), y);
+  a.x*=dir<0.?-1.:1.;
+  float chev=min(seg(a,vec2(-11.,-21.),vec2(11.,0.)), seg(a,vec2(11.,0.),vec2(-11.,21.)))-2.;
+  col=mix(col,vec3(1.),fill(chev)*.45*abs(dir));
+
+  // drop shadow
+  float sh=circle(p-c-vec2(-3.,16.),R);
+  float outside=1.-fill(circle(p-c,R));
+  col*=1.-.32*(1.-smoothstep(-20.,28.,sh))*outside;
+
+  // glass lens
+  vec2 q=p-c;
+  float d=length(q)-R;
+  if(d<1./scale){
+    float edge=clamp(length(q)/R,0.,1.);
+    vec2 rp=c+q*(1.-.08*pow(edge,4.));          // refraction
+    float blob=smin(pill(rp,l,r,y), circle(rp-c,R*.67), 38.);
+    float soft=1.-smoothstep(-20.,20.,blob);    // frosted blur
+    vec3 glass=col*0.+mix(vec3(.19,.19,.24), vec3(.36,.36,.43),
+                 clamp(.5+(q.x-q.y)/(R*3.),0.,1.));
+    glass=mix(glass, tint*1.04+.04, soft);
+    float diag=dot(q/R, normalize(vec2(-1.,1.)));
+    glass+=.17*smoothstep(0.,1.,diag)*soft;
+    glass+=.14*pow(edge,6.);
+
+    // icons crossfade + rotate
+    float ang=(1.-k)*0.-k*0.;
+    float turn=k*3.14159;
+    mat2 m1=mat2(cos(turn),-sin(turn),sin(turn),cos(turn));
+    float tb=turn-3.14159;
+    mat2 m2=mat2(cos(tb),-sin(tb),sin(tb),cos(tb));
+    glass=mix(glass,vec3(1.),fill(sun(m1*q+ang))*.5*(1.-k));
+    glass=mix(glass,vec3(1.),fill(moon(m2*q))*.52*k);
+
+    // rim light
+    float rim=1.-smoothstep(.5,2.8,abs(d+2.));
+    float lit=pow(abs(dot(normalize(q+.001), normalize(vec2(-.55,.83)))),2.);
+    glass=mix(glass,vec3(.88),rim*(.2+.65*lit));
+    col=mix(col,glass,fill(d));
+  }
+  return col;
+}
+
+void main(){
+  vec2 frag=vec2(gl_FragCoord.x, res.y-gl_FragCoord.y);
+  vec2 p=(frag-offset)/scale;
+  vec2 uv=frag/res;
+  float g=clamp(1.-distance(uv,vec2(1.,0.))/1.1,0.,1.);
+  vec3 col=mix(vec3(.133,.133,.172), vec3(.55,.56,.64), pow(g,1.5));
+  col=toggle(col,p,214.,A);
+  col=toggle(col,p,509.,B);
+  gl_FragColor=vec4(col,1.);
+}`;
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const uniforms = {
+  res:{value:new THREE.Vector2()}, offset:{value:new THREE.Vector2()}, scale:{value:1},
+  A:{value:new THREE.Vector2(0,0)}, B:{value:new THREE.Vector2(1,0)}
+};
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),
+  new THREE.ShaderMaterial({uniforms, fragmentShader:frag,
+    vertexShader:'void main(){gl_Position=vec4(position,1.);}'})));
+
+function resize(){
+  renderer.setSize(innerWidth, innerHeight);
+  const pr = renderer.getPixelRatio(), w = innerWidth*pr, h = innerHeight*pr;
+  const s = Math.min(w,h)/736;
+  const portrait = innerWidth/innerHeight < .75;
+  uniforms.res.value.set(w,h);
+  uniforms.scale.value = s;
+  uniforms.offset.value.set((w-736*s)/2, (h-736*s)*(portrait ? .25 : .5));
+}
+addEventListener('resize', resize); resize();
+
+const target = {A:0, B:1};
+function flip(key){
+  const v = uniforms[key].value;
+  target[key] = 1 - target[key];
+  gsap.to(v, {x:target[key], duration:.9, ease:'elastic.out(1,0.75)', overwrite:'auto'});
+  gsap.fromTo(v, {y:0}, {y:1, duration:.15, yoyo:true, repeat:1});
+}
+
+// auto demo (recording ke liye); tap karte hi ruk jata hai
+const demo = gsap.timeline({repeat:-1, repeatDelay:.6, delay:1})
+  .call(flip, ['A'], 0).call(flip, ['B'], .7)
+  .call(flip, ['A'], 2.2).call(flip, ['B'], 2.9)
+  .to({}, {duration:1.2}, 2.9);
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  demo.pause();
+  const pr = renderer.getPixelRatio();
+  const y = (e.clientY*pr - uniforms.offset.value.y) / uniforms.scale.value;
+  flip(y < 361 ? 'A' : 'B');
+});
+
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+</script>
+</body>
+</html>
