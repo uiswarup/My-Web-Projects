@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day Night Toggle</title>
+<style>
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#fefefe}
+button{border:0;background:none;padding:0;width:min(96vw,96vh,736px);cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:24px}
+button:focus-visible{outline:3px solid #2f8cff}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.knob{transition:transform .7s cubic-bezier(.5,1.5,.4,1)}
+.fade{transition:opacity .45s,transform .7s cubic-bezier(.4,1.4,.4,1);transform-box:fill-box;transform-origin:center}
+.day .knob{transform:translateX(-248px)}
+.night .in-sun,.day .in-moon,.night .track-moon,.day .track-sun{opacity:1}
+.night .in-moon,.day .in-sun{opacity:1}
+.night .in-sun,.day .in-moon{opacity:0;transform:rotate(-120deg) scale(.4)}
+.night .track-moon,.day .track-sun{opacity:0;transform:scale(.4)}
+.star{animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+/* shorts layout: 9:16, toggle on top, code below */
+main{container-type:inline-size;width:min(100vw,56.25vh);width:min(100vw,56.25dvh)}
+.wrap{display:flex;flex-direction:column;align-items:center;gap:2.4cqw;padding:3cqw 0}
+h1{margin:0;font:800 6.4cqw system-ui,sans-serif;color:#17132a}
+h1 span{color:#ff5c88}
+#sw{width:56cqw}
+.card{box-sizing:border-box;width:90cqw;padding:2cqw 3.2cqw;border-radius:2.6cqw;background:#0f0d1a;border:2px solid var(--k)}
+.card h2{margin:0 0 1cqw;font:800 3cqw system-ui,sans-serif;color:var(--k)}
+.card pre{margin:0;font:2.55cqw/1.45 ui-monospace,Menlo,Consolas,monospace;color:#e8e6f5}
+</style>
+</head>
+<body>
+<main><div class="wrap">
+<h1>Day Night <span>Toggle</span></h1>
+<button id="sw" class="night" role="switch" aria-checked="true" aria-label="Night mode">
+<svg viewBox="46 158 648 440" aria-hidden="true">
+<defs>
+  <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#45464d"/><stop offset=".12" stop-color="#232329"/><stop offset="1" stop-color="#0e0e12"/></linearGradient>
+  <linearGradient id="track" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b2018"/><stop offset=".4" stop-color="#1b1a1d"/><stop offset="1" stop-color="#141720"/></linearGradient>
+  <linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="104" y1="0" x2="636" y2="0">
+    <stop offset="0" stop-color="#ffab2e"/><stop offset=".24" stop-color="#d97812"/><stop offset=".42" stop-color="#d97812" stop-opacity="0"/>
+    <stop offset=".6" stop-color="#1668ff" stop-opacity="0"/><stop offset=".8" stop-color="#1668ff"/><stop offset="1" stop-color="#4fc3ff"/>
+  </linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b5d66"/><stop offset=".35" stop-color="#17171c"/><stop offset="1" stop-color="#08080b"/></linearGradient>
+  <radialGradient id="faceNight" cx=".5" cy=".62" r=".65"><stop offset="0" stop-color="#15337a"/><stop offset="1" stop-color="#0a1230"/></radialGradient>
+  <radialGradient id="faceDay" cx=".5" cy=".62" r=".65"><stop offset="0" stop-color="#7a4a0c"/><stop offset="1" stop-color="#2a1a08"/></radialGradient>
+  <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a9d4ff"/></linearGradient>
+  <filter id="blur" x="-30%" y="-50%" width="160%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+  <filter id="soft" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="22"/></filter>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <g id="sun">
+    <circle r="22" fill="#ffd04a"/>
+    <path stroke="#ffc23a" stroke-width="6" stroke-linecap="round" d="M0-33V-42M0 33V42M-33 0H-42M33 0H42M-23-23l-7-7M23 23l7 7M-23 23l-7 7M23-23l7-7"/>
+  </g>
+  <path id="crescent" d="M6-65C-32-62-60-30-58 8C-56 44-27 66 6 65C32 64 53 52 65 35C30 46-8 30-17-3C-24-30-14-52 6-65Z"/>
+</defs>
+
+<!-- shadow + outer body -->
+<rect x="96" y="220" width="544" height="350" rx="175" fill="#000" opacity=".28" filter="url(#soft)"/>
+<rect x="76" y="178" width="588" height="356" rx="178" fill="url(#shell)"/>
+<rect x="79" y="181" width="582" height="350" rx="175" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="2"/>
+<!-- groove, neon ring, track -->
+<rect x="101" y="206" width="538" height="297" rx="148" fill="#07070a"/>
+<rect x="108" y="212" width="524" height="285" rx="142" fill="none" stroke="url(#neon)" stroke-width="10" filter="url(#blur)"/>
+<rect x="108" y="212" width="524" height="285" rx="142" fill="none" stroke="url(#neon)" stroke-width="3"/>
+<rect x="116" y="217" width="508" height="272" rx="136" fill="url(#track)" stroke="#fff" stroke-opacity=".07" stroke-width="2"/>
+
+<!-- icons left on the track -->
+<g transform="translate(204 350)"><g class="fade track-sun" filter="url(#glow)"><use href="#sun"/></g></g>
+<g transform="translate(536 350)"><g class="fade track-moon" filter="url(#glow)"><use href="#crescent" fill="#cfe6ff" transform="scale(.6)"/></g></g>
+
+<!-- sliding knob -->
+<g class="knob">
+  <circle cx="486" cy="362" r="127" fill="#000" opacity=".5" filter="url(#blur)"/>
+  <circle cx="492" cy="349" r="128" fill="url(#rim)"/>
+  <circle cx="492" cy="349" r="127" fill="none" stroke="#6a6d78" stroke-opacity=".5" stroke-width="2"/>
+  <g class="fade in-moon">
+    <circle cx="492" cy="349" r="111" fill="url(#faceNight)" stroke="#5d7fc4" stroke-opacity=".55" stroke-width="2"/>
+    <use href="#crescent" fill="url(#moon)" transform="translate(492 348)" filter="url(#glow)"/>
+    <path class="star" d="M513 331q1 8 8 9q-7 1-8 9q-1-8-8-9q7-1 8-9z" fill="#fff"/>
+    <g fill="#6f9fe8"><circle class="star" cx="549" cy="316" r="2.5"/><circle cx="540" cy="338" r="2"/><circle class="star" cx="571" cy="336" r="2"/><circle cx="556" cy="355" r="1.5"/></g>
+  </g>
+  <g class="fade in-sun">
+    <circle cx="492" cy="349" r="111" fill="url(#faceDay)" stroke="#d99a3d" stroke-opacity=".55" stroke-width="2"/>
+    <use href="#sun" transform="translate(492 349) scale(1.5)" filter="url(#glow)"/>
+  </g>
+</g>
+</svg>
+</button>
+<section class="card" style="--k:#ff9a2e"><h2>HTML</h2><pre><span style="color:#ff5c88">&lt;button</span> <span style="color:#c084fc">id</span>=<span style="color:#3ddc97">&quot;sw&quot;</span> <span style="color:#c084fc">class</span>=<span style="color:#3ddc97">&quot;night&quot;</span><span style="color:#ff5c88">&gt;</span>
+  <span style="color:#ff5c88">&lt;svg</span> <span style="color:#c084fc">viewBox</span>=<span style="color:#3ddc97">&quot;0 0 736 736&quot;</span><span style="color:#ff5c88">&gt;</span>
+    <span style="color:#7d7a99">&lt;!-- body aur neon ring --&gt;</span>
+    <span style="color:#ff5c88">&lt;g</span> <span style="color:#c084fc">class</span>=<span style="color:#3ddc97">&quot;knob&quot;</span><span style="color:#ff5c88">&gt;</span>
+      <span style="color:#ff5c88">&lt;g</span> <span style="color:#c084fc">class</span>=<span style="color:#3ddc97">&quot;in-moon&quot;</span><span style="color:#ff5c88">&gt;</span><span style="color:#7d7a99">&lt;!-- chand --&gt;</span><span style="color:#ff5c88">&lt;/g</span><span style="color:#ff5c88">&gt;</span>
+      <span style="color:#ff5c88">&lt;g</span> <span style="color:#c084fc">class</span>=<span style="color:#3ddc97">&quot;in-sun&quot;</span><span style="color:#ff5c88">&gt;</span><span style="color:#7d7a99">&lt;!-- sooraj --&gt;</span><span style="color:#ff5c88">&lt;/g</span><span style="color:#ff5c88">&gt;</span>
+    <span style="color:#ff5c88">&lt;/g</span><span style="color:#ff5c88">&gt;</span>
+  <span style="color:#ff5c88">&lt;/svg</span><span style="color:#ff5c88">&gt;</span>
+<span style="color:#ff5c88">&lt;/button</span><span style="color:#ff5c88">&gt;</span></pre></section>
+<section class="card" style="--k:#31c5f4"><h2>CSS</h2><pre><span style="color:#ff5c88">.knob</span> {
+  <span style="color:#c084fc">transition</span>: transform <span style="color:#ff9a2e">.7s</span>
+    <span style="color:#31c5f4">cubic-bezier</span>(<span style="color:#ff9a2e">.5</span>,<span style="color:#ff9a2e">1.5</span>,<span style="color:#ff9a2e">.4</span>,<span style="color:#ff9a2e">1</span>);
+}
+<span style="color:#ff5c88">.day</span> <span style="color:#ff5c88">.knob</span> { <span style="color:#c084fc">transform</span>: <span style="color:#31c5f4">translateX</span>(<span style="color:#ff9a2e">-248px</span>); }
+
+<span style="color:#ff5c88">.night</span> <span style="color:#ff5c88">.in-sun</span>,
+<span style="color:#ff5c88">.day</span> <span style="color:#ff5c88">.in-moon</span> { <span style="color:#c084fc">opacity</span>: <span style="color:#ff9a2e">0</span>; }</pre></section>
+<section class="card" style="--k:#ffd23f"><h2>JavaScript</h2><pre><span style="color:#ff5c88">const</span> <span style="color:#c084fc">sw</span> = <span style="color:#c084fc">document</span>.<span style="color:#31c5f4">getElementById</span>(<span style="color:#3ddc97">&#x27;sw&#x27;</span>);
+<span style="color:#c084fc">sw</span>.onclick = () <span style="color:#ff5c88">=&gt;</span> {
+  <span style="color:#c084fc">sw</span>.classList.<span style="color:#31c5f4">toggle</span>(<span style="color:#3ddc97">&#x27;day&#x27;</span>);
+  <span style="color:#c084fc">sw</span>.classList.<span style="color:#31c5f4">toggle</span>(<span style="color:#3ddc97">&#x27;night&#x27;</span>);
+};</pre></section>
+</div></main>
+<script>
+const sw = document.getElementById('sw');
+sw.addEventListener('click', () => {
+  const night = !sw.classList.contains('night');
+  sw.className = night ? 'night' : 'day';
+  sw.setAttribute('aria-checked', night);
+});
+</script>
+</body>
+</html>
